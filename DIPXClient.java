@@ -1305,6 +1305,29 @@ public final class DIPXClient implements ClientModInitializer {
                 drawContext.drawText(client.textRenderer, Text.literal(spearCharge),
                         x, y, 0xFF9CE8FF, true);
                 y += 12;
+
+                // Read-only threshold estimate for the entity already under the
+                // crosshair. No entity scanning, target selection, aim or attack.
+                var damageCondition = kinetic == null ? null
+                        : kinetic.damageConditions().orElse(null);
+                double minimumAttackerSpeed = damageCondition == null ? Double.NaN
+                        : damageCondition.minSpeed();
+                double minimumRelativeSpeed = damageCondition == null ? Double.NaN
+                        : damageCondition.minRelativeSpeed();
+                Vec3d lookAxis = client.player.getRotationVec(1.0F);
+                double attackerForwardSpeed = client.player.getVelocity().dotProduct(lookAxis) * 20.0;
+                EntityHitResult speedHit = client.crosshairTarget instanceof EntityHitResult hit
+                        ? hit : null;
+                boolean targetUnderCrosshair = speedHit != null;
+                double targetForwardSpeed = speedHit == null ? Double.NaN
+                        : speedHit.getEntity().getVelocity().dotProduct(lookAxis) * 20.0;
+                String spearSpeed = SpearChargeTelemetry.manualSpeedLine(
+                        spearHeld, targetUnderCrosshair, attackerForwardSpeed,
+                        targetForwardSpeed, minimumAttackerSpeed, minimumRelativeSpeed);
+                spearSpeed = client.textRenderer.trimToWidth(spearSpeed, availableHudWidth);
+                drawContext.drawText(client.textRenderer, Text.literal(spearSpeed),
+                        x, y, 0xFF9CE8FF, true);
+                y += 12;
             }
 
             // Read-only movement telemetry for clutch timing and aerial mace play.
