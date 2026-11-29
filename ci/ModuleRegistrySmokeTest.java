@@ -88,6 +88,39 @@ public final class ModuleRegistrySmokeTest {
         check(spearUnknownWindow.equals("Spear: WINDOW UNKNOWN | use: 12t | speed: 0.00 b/t"),
                 "Malformed spear timing data was not handled safely: " + spearUnknownWindow);
 
+        String speedNotHeld = SpearChargeTelemetry.manualSpeedLine(
+                false, false, 0.0, Double.NaN, 0.0, 0.0);
+        check(speedNotHeld.equals("Spear speed: NOT HELD"),
+                "Speed estimate must require a held spear: " + speedNotHeld);
+        String speedNoTarget = SpearChargeTelemetry.manualSpeedLine(
+                true, false, 6.0, Double.NaN, 4.0, 4.6);
+        check(speedNoTarget.equals("Spear speed (b/s): Att 6.0/4.0 | Rel --/4.6"),
+                "No-target spear estimate is incorrect: " + speedNoTarget);
+        String speedMet = SpearChargeTelemetry.manualSpeedLine(
+                true, true, 6.0, 0.0, 4.0, 4.6);
+        check(speedMet.equals("Spear speed (b/s): Att 6.0/4.0 | Rel 6.0/4.6 | SPEED OK"),
+                "Crosshair-only speed conditions should be met: " + speedMet);
+        String speedRelativeLow = SpearChargeTelemetry.manualSpeedLine(
+                true, true, 6.0, 2.0, 4.0, 4.6);
+        check(speedRelativeLow.equals("Spear speed (b/s): Att 6.0/4.0 | Rel 4.0/4.6 | SPEED LOW"),
+                "Relative-speed threshold should be low: " + speedRelativeLow);
+        String speedAttackerLow = SpearChargeTelemetry.manualSpeedLine(
+                true, true, 3.9, 0.0, 4.0, 0.0);
+        check(speedAttackerLow.equals("Spear speed (b/s): Att 3.9/4.0 | Rel 3.9/0.0 | SPEED LOW"),
+                "Attacker-speed threshold should be low: " + speedAttackerLow);
+        String speedNoClosing = SpearChargeTelemetry.manualSpeedLine(
+                true, true, 2.0, 4.0, 0.0, 1.0);
+        check(speedNoClosing.equals("Spear speed (b/s): Att 2.0/0.0 | Rel 0.0/1.0 | SPEED LOW"),
+                "Negative relative speed must be floored to zero: " + speedNoClosing);
+        String speedInvalidTarget = SpearChargeTelemetry.manualSpeedLine(
+                true, true, 5.0, Double.NaN, 0.0, 4.6);
+        check(speedInvalidTarget.equals("Spear speed: TARGET SPEED UNKNOWN"),
+                "Invalid target speed should be reported: " + speedInvalidTarget);
+        String speedInvalidComponent = SpearChargeTelemetry.manualSpeedLine(
+                true, true, 5.0, 0.0, Double.NaN, 4.6);
+        check(speedInvalidComponent.equals("Spear speed: COMPONENT UNKNOWN"),
+                "Missing component thresholds should not be guessed: " + speedInvalidComponent);
+
         String spearNotHeld = com.dipx.client.module.CombatHudTelemetry.spearRangeLine(
                 false, 2.0, 4.5, false, Double.NaN, false);
         check(spearNotHeld.equals("Spear reach: NOT HELD"),
