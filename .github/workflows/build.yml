@@ -149,6 +149,8 @@ jobs:
           grep -q "Web Escape HUD" DIPXClient.java
           grep -q "WebEscapeTelemetry.statusLine" DIPXClient.java
           grep -q "SpearChargeTelemetry.chargeLine" DIPXClient.java
+          grep -q "SpearChargeTelemetry.manualSpeedLine" DIPXClient.java
+          grep -q "manualSpeedLine" ci/ModuleRegistrySmokeTest.java
           grep -q "DataComponentTypes.KINETIC_WEAPON" DIPXClient.java
           grep -q "DIPX spear charge world smoke" DIPXClient.java
           grep -q "SpearChargeTelemetry" ci/ModuleRegistrySmokeTest.java
