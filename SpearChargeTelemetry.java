@@ -57,6 +57,47 @@ public final class SpearChargeTelemetry {
         return line("WINDOW ENDED", -1, elapsedUseTicks, speed);
     }
 
+    /**
+     * Read-only local estimate of the spear's damage-condition speed thresholds.
+     * It uses only the entity already under the vanilla crosshair; it does not
+     * search, select, track, aim at, or attack entities. These projected
+     * velocity estimates are informational and do not guarantee a hit or damage.
+     *
+     * Speeds and thresholds are expressed in blocks per second along the look
+     * axis. Relative closing speed is floored at zero.
+     */
+    public static String manualSpeedLine(boolean spearHeld, boolean targetUnderCrosshair,
+                                        double attackerForwardSpeed, double targetForwardSpeed,
+                                        double minimumAttackerSpeed, double minimumRelativeSpeed) {
+        if (!spearHeld) return "Spear speed: NOT HELD";
+        if (!Double.isFinite(minimumAttackerSpeed) || minimumAttackerSpeed < 0.0
+                || !Double.isFinite(minimumRelativeSpeed) || minimumRelativeSpeed < 0.0) {
+            return "Spear speed: COMPONENT UNKNOWN";
+        }
+        if (!Double.isFinite(attackerForwardSpeed)) {
+            return "Spear speed: ATTACKER SPEED UNKNOWN";
+        }
+
+        if (!targetUnderCrosshair) {
+            return String.format(Locale.ROOT,
+                    "Spear speed (b/s): Att %.1f/%.1f | Rel --/%.1f",
+                    attackerForwardSpeed, minimumAttackerSpeed, minimumRelativeSpeed);
+        }
+        if (!Double.isFinite(targetForwardSpeed)) {
+            return "Spear speed: TARGET SPEED UNKNOWN";
+        }
+
+        double relativeClosingSpeed = Math.max(0.0,
+                attackerForwardSpeed - targetForwardSpeed);
+        boolean speedConditionsMet = attackerForwardSpeed >= minimumAttackerSpeed
+                && relativeClosingSpeed >= minimumRelativeSpeed;
+        return String.format(Locale.ROOT,
+                "Spear speed (b/s): Att %.1f/%.1f | Rel %.1f/%.1f | %s",
+                attackerForwardSpeed, minimumAttackerSpeed,
+                relativeClosingSpeed, minimumRelativeSpeed,
+                speedConditionsMet ? "SPEED OK" : "SPEED LOW");
+    }
+
     private static String line(String stage, int remainingTicks, int useTicks, double speed) {
         if (remainingTicks >= 0) {
             return String.format(Locale.ROOT,
