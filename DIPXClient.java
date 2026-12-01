@@ -1046,7 +1046,7 @@ public final class DIPXClient implements ClientModInitializer {
         }
     }
 
-    /** Draws a compact side-view arc so it remains readable on touch screens.
+    /** Draws a compact side-view arc so it remains readable on touch screens. */
     private static void drawPearlGraph(DrawContext context, MinecraftClient client,
                                        PearlTrajectoryTelemetry.Preview preview) {
         if (preview == null || preview.points().size() < 2) return;
