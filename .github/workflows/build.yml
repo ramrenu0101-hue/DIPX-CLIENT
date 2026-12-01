@@ -60,6 +60,7 @@ jobs:
           cp DIPXClient.java "$SOURCE_ROOT/DIPXClient.java"
           cp DIPXScreen.java "$SOURCE_ROOT/gui/DIPXScreen.java"
           cp DIPXLayout.java "$SOURCE_ROOT/gui/DIPXLayout.java"
+          cp DIPXThemePalette.java "$SOURCE_ROOT/gui/DIPXThemePalette.java"
           cp ModuleRegistry.java "$SOURCE_ROOT/module/ModuleRegistry.java"
           cp ModuleCategory.java "$SOURCE_ROOT/module/ModuleCategory.java"
           cp ModuleConfigStore.java "$SOURCE_ROOT/module/ModuleConfigStore.java"
@@ -94,6 +95,7 @@ jobs:
             "$DIPX_PROJECT/src/client/java/com/dipx/client/module/WebEscapeTelemetry.java" \
             "$DIPX_PROJECT/src/client/java/com/dipx/client/module/SpearChargeTelemetry.java" \
             "$DIPX_PROJECT/src/client/java/com/dipx/client/gui/DIPXLayout.java" \
+            "$DIPX_PROJECT/src/client/java/com/dipx/client/gui/DIPXThemePalette.java" \
             ci/ModuleRegistrySmokeTest.java
           java -cp /tmp/dipx-regression com.dipx.client.ci.ModuleRegistrySmokeTest
       - name: Build Fabric client
@@ -118,6 +120,7 @@ jobs:
           jar tf "$JAR" | grep -q com/dipx/client/DIPXClient.class
           jar tf "$JAR" | grep -q com/dipx/client/gui/DIPXScreen.class
           jar tf "$JAR" | grep -q com/dipx/client/gui/DIPXLayout.class
+          jar tf "$JAR" | grep -q com/dipx/client/gui/DIPXThemePalette.class
           jar tf "$JAR" | grep -q com/dipx/client/module/ModuleRegistry.class
           jar tf "$JAR" | grep -q com/dipx/client/module/ModuleConfigStore.class
           jar tf "$JAR" | grep -q com/dipx/client/module/CombatHudTelemetry.class
@@ -162,7 +165,8 @@ jobs:
           grep -q "DIPXClient.saveModuleConfig()" DIPXScreen.java
           grep -q "private ModuleCategory selected = ModuleCategory.COMBAT;" DIPXScreen.java
           grep -q "Search modules" DIPXScreen.java
-          grep -q "THEME_COUNT = 40" DIPXScreen.java
+          grep -q "THEME_COUNT = DIPXThemePalette.COUNT" DIPXScreen.java
+          grep -q "DIPXThemePalette.of(themeIndex)" DIPXScreen.java
           grep -q "DIPX smoke search results" DIPXScreen.java
           grep -q "DIPX smoke style page rendered" DIPXScreen.java
           grep -q "DIPX smoke theme changed" DIPXScreen.java

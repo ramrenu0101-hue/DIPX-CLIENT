@@ -1,6 +1,7 @@
 package com.dipx.client.ci;
 
 import com.dipx.client.gui.DIPXLayout;
+import com.dipx.client.gui.DIPXThemePalette;
 import com.dipx.client.module.DIPXModule;
 import com.dipx.client.module.ModuleCategory;
 import com.dipx.client.module.ModuleRegistry;
@@ -62,6 +63,29 @@ public final class ModuleRegistrySmokeTest {
                 "Global target search did not include matches outside the selected category");
         check(ModuleRegistry.search(ModuleCategory.COMBAT, "no-such-dipx-module").isEmpty(),
                 "A query with no matches should return an empty result");
+
+        Set<Integer> themeAccents = new HashSet<>();
+        for (int index = 0; index < DIPXThemePalette.COUNT; index++) {
+            DIPXThemePalette palette = DIPXThemePalette.of(index);
+            check(themeAccents.add(palette.accent()), "Theme accent is duplicated at index " + index);
+            check(((palette.panel() >>> 16) & 255) < 90
+                            && ((palette.panel() >>> 8) & 255) < 90
+                            && (palette.panel() & 255) < 90,
+                    "Theme panel must remain dark for mobile readability at index " + index);
+            check(((palette.card() >>> 16) & 255) < 110
+                            && ((palette.card() >>> 8) & 255) < 110
+                            && (palette.card() & 255) < 110,
+                    "Theme cards must remain dark at index " + index);
+        }
+        DIPXThemePalette dipxDefault = DIPXThemePalette.of(0);
+        int defaultRed = (dipxDefault.accent() >>> 16) & 255;
+        int defaultGreen = (dipxDefault.accent() >>> 8) & 255;
+        int defaultBlue = dipxDefault.accent() & 255;
+        check(defaultBlue > defaultRed && defaultRed > defaultGreen,
+                "Default DIPX theme should be violet, not red");
+        check(DIPXThemePalette.of(DIPXThemePalette.COUNT).equals(dipxDefault)
+                        && DIPXThemePalette.of(-1).equals(DIPXThemePalette.of(DIPXThemePalette.COUNT - 1)),
+                "Theme palette indices must wrap safely");
 
         String idleSpear = com.dipx.client.module.CombatHudTelemetry.spearChargeLine(false, 0, 0.0);
         check(idleSpear.equals("Spear charge: IDLE | Horizontal speed: 0.00 b/t"),

@@ -37,7 +37,7 @@ public final class DIPXScreen extends Screen {
     private static boolean smokeSearchLogged;
     private static boolean smokeStyleLogged;
     private static boolean uiSettingsLoaded;
-    private static final int THEME_COUNT = 40;
+    private static final int THEME_COUNT = DIPXThemePalette.COUNT;
     private static int themeIndex;
     private static double uiScale = 1.0;
 
@@ -128,26 +128,6 @@ public final class DIPXScreen extends Screen {
         // The custom dark panel and dim layer are drawn in render(); avoid a second vanilla overlay.
     }
 
-    private static int themeAccent(int index) {
-        double hue = ((index * 137.508) % 360.0) / 60.0;
-        double saturation = 0.58 + (index % 5) * 0.065;
-        double value = 0.74 + ((index / 5) % 2) * 0.10;
-        double chroma = value * saturation;
-        double secondary = chroma * (1.0 - Math.abs(hue % 2.0 - 1.0));
-        double match = value - chroma;
-        double red, green, blue;
-        if (hue < 1.0) { red = chroma; green = secondary; blue = 0.0; }
-        else if (hue < 2.0) { red = secondary; green = chroma; blue = 0.0; }
-        else if (hue < 3.0) { red = 0.0; green = chroma; blue = secondary; }
-        else if (hue < 4.0) { red = 0.0; green = secondary; blue = chroma; }
-        else if (hue < 5.0) { red = secondary; green = 0.0; blue = chroma; }
-        else { red = chroma; green = 0.0; blue = secondary; }
-        int r = (int) Math.round((red + match) * 255.0);
-        int g = (int) Math.round((green + match) * 255.0);
-        int b = (int) Math.round((blue + match) * 255.0);
-        return 0xFF000000 | (r << 16) | (g << 8) | b;
-    }
-
     private static int blend(int foreground, int background, double amount) {
         double t = Math.max(0.0, Math.min(1.0, amount));
         int r = (int) Math.round(((foreground >> 16) & 255) * t + ((background >> 16) & 255) * (1.0 - t));
@@ -158,19 +138,21 @@ public final class DIPXScreen extends Screen {
 
     private static void drawTab(DrawContext context, net.minecraft.client.font.TextRenderer renderer,
                                 int x, int y, int width, int height, String label,
-                                boolean active, int accent) {
+                                boolean active, DIPXThemePalette palette) {
         context.fill(x, y, x + width, y + height,
-                active ? blend(accent, 0xFF1D1A27, 0.38) : 0xFF1D1A27);
-        context.fill(x, y, x + width, y + 1, active ? accent : 0xFF403849);
+                active ? blend(palette.accent(), palette.surface(), 0.38) : palette.surface());
+        context.fill(x, y, x + width, y + 1,
+                active ? palette.accent() : blend(palette.accent(), palette.surface(), 0.20));
         context.drawText(renderer, label, x + 5, y + 4,
-                active ? 0xFFFFFFFF : 0xFFB9B2C6, false);
+                active ? 0xFFFFFFFF : palette.mutedText(), false);
     }
 
     private void drawStylePage(DrawContext context, DIPXLayout layout, int mouseX, int mouseY,
-                               int x, int y, int w, int h, int footerY, int accent) {
+                               int x, int y, int w, int h, int footerY, DIPXThemePalette palette) {
+        int accent = palette.accent();
         int contentX = x + 12;
         int contentWidth = Math.max(1, w - 24);
-        context.fill(x + 8, y + 69, x + w - 8, footerY - 4, 0xFF1D1A27);
+        context.fill(x + 8, y + 69, x + w - 8, footerY - 4, palette.surface());
         context.drawText(textRenderer, "APPEARANCE", contentX, y + 73, 0xFFE9D8FF, false);
         context.drawText(textRenderer, THEME_COUNT + " THEMES",
                 x + w - 78, y + 73, 0xFF91889F, false);
@@ -187,8 +169,10 @@ public final class DIPXScreen extends Screen {
             int row = index / columns;
             int sx = gridX + column * (swatchWidth + gap);
             int sy = gridY + row * (swatchHeight + rowGap);
-            int color = themeAccent(index);
-            context.fill(sx, sy, sx + swatchWidth, sy + swatchHeight, color);
+            DIPXThemePalette swatch = DIPXThemePalette.of(index);
+            context.fill(sx, sy, sx + swatchWidth, sy + swatchHeight - 4, swatch.accent());
+            context.fill(sx, sy + swatchHeight - 4, sx + swatchWidth, sy + swatchHeight,
+                    swatch.card());
             if (index == themeIndex) {
                 context.fill(sx, sy, sx + swatchWidth, sy + 2, 0xFFFFFFFF);
                 context.fill(sx, sy + swatchHeight - 2, sx + swatchWidth, sy + swatchHeight, 0xFFFFFFFF);
@@ -204,7 +188,8 @@ public final class DIPXScreen extends Screen {
         int sliderX = contentX + 54;
         int sliderWidth = Math.max(40, contentWidth - 112);
         context.drawText(textRenderer, "SCALE", contentX, sliderY - 4, 0xFFB9B2C6, false);
-        context.fill(sliderX, sliderY, sliderX + sliderWidth, sliderY + 3, 0xFF51485D);
+        context.fill(sliderX, sliderY, sliderX + sliderWidth, sliderY + 3,
+                blend(accent, palette.surface(), 0.30));
         int knobX = sliderX + (int) Math.round((uiScale - 0.85) / 0.30 * (sliderWidth - 1));
         context.fill(knobX - 2, sliderY - 4, knobX + 3, sliderY + 7, accent);
         context.drawText(textRenderer, String.format(Locale.ROOT, "%.2fx", uiScale),
@@ -239,7 +224,8 @@ public final class DIPXScreen extends Screen {
             modulePage = Math.max(0, Math.min(modulePage, modulePages - 1));
 
             int footerY = y + h - layout.footerHeight();
-            int accent = themeAccent(themeIndex);
+            DIPXThemePalette palette = DIPXThemePalette.of(themeIndex);
+            int accent = palette.accent();
             int contentX = x + layout.contentX();
             int tabY = y + 46;
             int styleTabX = contentX + 64;
@@ -251,8 +237,8 @@ public final class DIPXScreen extends Screen {
             }
 
             // Full-screen dim and a compact, high-contrast panel.
-            ctx.fill(0, 0, width, height, 0xFF0B0912);
-            ctx.fill(x, y, x + w, y + h, 0xFF14131D);
+            ctx.fill(0, 0, width, height, palette.backdrop());
+            ctx.fill(x, y, x + w, y + h, palette.panel());
             ctx.fill(x, y, x + w, y + 2, accent);
             ctx.fill(x + 8, y + 43, x + w - 8, y + 44, 0xFF383241);
 
@@ -266,9 +252,9 @@ public final class DIPXScreen extends Screen {
                     x + w - statusWidth - 12, y + 15, 0xFFB98BFF, false);
 
             drawTab(ctx, textRenderer, contentX, tabY, 58, 17, "MODULES",
-                    page == Page.MODULES, accent);
+                    page == Page.MODULES, palette);
             drawTab(ctx, textRenderer, styleTabX, tabY, 54, 17, "STYLE",
-                    page == Page.STYLE, accent);
+                    page == Page.STYLE, palette);
             if (Boolean.getBoolean("dipx.smoke.gui") && !smokeControlsLogged) {
                 smokeControlsLogged = true;
                 LOGGER.info("DIPX smoke tabs modules={} style={} y={} width=58 height=17",
@@ -281,7 +267,7 @@ public final class DIPXScreen extends Screen {
             }
 
             if (page == Page.STYLE) {
-                drawStylePage(ctx, layout, mouseX, mouseY, x, y, w, h, footerY, accent);
+                drawStylePage(ctx, layout, mouseX, mouseY, x, y, w, h, footerY, palette);
                 ctx.drawText(textRenderer, "ACTIVE THEME " + (themeIndex + 1) + "/" + THEME_COUNT,
                         contentX, footerY + 5, 0xFF9E95AA, false);
                 super.render(ctx, mouseX, mouseY, delta);
@@ -290,7 +276,7 @@ public final class DIPXScreen extends Screen {
 
             // Sidebar.
             int sidebarRight = x + layout.sidebarWidth();
-            ctx.fill(x + 8, y + 49, sidebarRight, footerY - 4, 0xFF1D1A27);
+            ctx.fill(x + 8, y + 49, sidebarRight, footerY - 4, palette.surface());
             ctx.drawText(textRenderer, "CATEGORIES", x + 13, y + 53, 0xFF8E849F, false);
 
             int firstCategory = categoryPage * layout.categorySlots();
@@ -302,7 +288,7 @@ public final class DIPXScreen extends Screen {
                 boolean active = categories[i] == selected;
                 if (active) {
                     ctx.fill(x + 10, cy - 3, sidebarRight - 4, cy + 15,
-                            blend(accent, 0xFF1D1A27, 0.42));
+                            blend(accent, palette.surface(), 0.42));
                     ctx.fill(x + 10, cy - 3, x + 12, cy + 15, accent);
                 }
                 String label = textRenderer.trimToWidth(
@@ -354,10 +340,10 @@ public final class DIPXScreen extends Screen {
                 boolean hovered = mouseX >= bx && mouseX <= bx + layout.cardWidth()
                         && mouseY >= by && mouseY <= by + layout.cardHeight();
                 ctx.fill(bx, by, bx + layout.cardWidth(), by + layout.cardHeight(),
-                        hovered ? 0xFF302B3A
-                                : enabled ? blend(accent, 0xFF25232E, 0.28) : 0xFF25232E);
+                        hovered ? palette.hover()
+                                : enabled ? blend(accent, palette.card(), 0.28) : palette.card());
                 ctx.fill(bx, by, bx + (hovered || enabled ? 3 : 2), by + layout.cardHeight(),
-                        hovered || enabled ? accent : 0xFF625A6D);
+                        hovered || enabled ? accent : blend(palette.mutedText(), palette.card(), 0.42));
 
                 String moduleName = textRenderer.trimToWidth(
                         module.name(), Math.max(1, layout.cardWidth() - 14));
@@ -376,7 +362,8 @@ public final class DIPXScreen extends Screen {
                 int pillY = by + layout.cardHeight() - 15;
                 if (pillY >= by + 2 && pillY + 11 <= by + layout.cardHeight()) {
                     ctx.fill(pillX, pillY, pillX + pillWidth, pillY + 11,
-                            enabled ? 0xFF70439A : 0xFF37333F);
+                            enabled ? blend(accent, palette.surface(), 0.42)
+                                    : blend(palette.surface(), palette.card(), 0.50));
                     ctx.drawText(textRenderer, enabled ? "ON" : "OFF",
                             pillX + 5, pillY + 2,
                             enabled ? 0xFFFFFFFF : 0xFFB2AABD, false);
