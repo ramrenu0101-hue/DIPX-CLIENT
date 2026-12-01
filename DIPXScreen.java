@@ -323,7 +323,6 @@ public final class DIPXScreen extends Screen {
             }
 
             // Main content header.
-            int contentX = x + layout.contentX();
             int contentWidth = layout.contentWidth();
             String categoryTitle = selected.title.toUpperCase(Locale.ROOT);
             ctx.drawText(textRenderer, categoryTitle, contentX, y + 72, 0xFFE9D8FF, false);
