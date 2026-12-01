@@ -36,6 +36,7 @@ public final class DIPXScreen extends Screen {
     private static boolean smokeControlsLogged;
     private static boolean smokeSearchLogged;
     private static boolean smokeStyleLogged;
+    private static boolean smokeCardTextLogged;
     private static boolean uiSettingsLoaded;
     private static final int THEME_COUNT = DIPXThemePalette.COUNT;
     private static int themeIndex;
@@ -60,6 +61,16 @@ public final class DIPXScreen extends Screen {
 
     private static int pageCount(int count, int perPage) {
         return Math.max(1, (count + Math.max(1, perPage) - 1) / Math.max(1, perPage));
+    }
+
+    /** Keeps compact cards readable by ending clipped labels with an ellipsis. */
+    private String trimWithEllipsis(String value, int maxWidth) {
+        if (maxWidth <= 0) return "";
+        if (textRenderer.getWidth(value) <= maxWidth) return value;
+        String suffix = "...";
+        int suffixWidth = textRenderer.getWidth(suffix);
+        if (maxWidth <= suffixWidth) return textRenderer.trimToWidth(value, maxWidth);
+        return textRenderer.trimToWidth(value, maxWidth - suffixWidth) + suffix;
     }
 
     private static Path uiSettingsPath() {
@@ -345,13 +356,17 @@ public final class DIPXScreen extends Screen {
                 ctx.fill(bx, by, bx + (hovered || enabled ? 3 : 2), by + layout.cardHeight(),
                         hovered || enabled ? accent : blend(palette.mutedText(), palette.card(), 0.42));
 
-                String moduleName = textRenderer.trimToWidth(
+                String moduleName = trimWithEllipsis(
                         module.name(), Math.max(1, layout.cardWidth() - 14));
                 String descriptionText = globalSearch
                         ? module.category().title.toUpperCase(Locale.ROOT) + " / " + module.description()
                         : module.description();
-                String description = textRenderer.trimToWidth(
+                String description = trimWithEllipsis(
                         descriptionText, Math.max(1, layout.cardWidth() - 14));
+                if (Boolean.getBoolean("dipx.smoke.gui") && !smokeCardTextLogged) {
+                    smokeCardTextLogged = true;
+                    LOGGER.info("DIPX smoke card text name={} description={}", moduleName, description);
+                }
                 ctx.drawText(textRenderer, moduleName, bx + 7, by + 5, 0xFFF3EDFA, false);
                 if (layout.cardHeight() >= 30) {
                     ctx.drawText(textRenderer, description, bx + 7, by + 18, 0xFFAAA1B7, false);
