@@ -231,7 +231,7 @@ for attempt in $(seq 1 20); do
 done
 SPEAR_RESULT_COUNT="$(sed -nE 's/.*count=([0-9]+).*/\1/p' <<< "$SPEAR_RESULT_LINE")"
 SPEAR_FIRST_MATCH="$(sed -nE 's/.*first=(.*)$/\1/p' <<< "$SPEAR_RESULT_LINE")"
-if [[ -z "$SPEAR_RESULT_COUNT" || "$SPEAR_RESULT_COUNT" -lt 3 \\
+if [[ -z "$SPEAR_RESULT_COUNT" || "$SPEAR_RESULT_COUNT" -lt 3 \
     || "$SPEAR_FIRST_MATCH" != "Spear Inventory HUD" ]]; then
   echo "Global Spear search did not return all three Spear helpers."
   echo "Observed search result: $SPEAR_RESULT_LINE"
