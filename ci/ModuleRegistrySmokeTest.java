@@ -47,6 +47,22 @@ public final class ModuleRegistrySmokeTest {
         check(names.contains("Web Escape HUD"), "Manual cobweb contact helper is missing");
         check(names.contains("Pearl Trajectory HUD"), "Pearl trajectory preview module is missing");
 
+        List<DIPXModule> combatCategory = ModuleRegistry.search(ModuleCategory.COMBAT, "");
+        check(combatCategory.size() == 6
+                        && combatCategory.stream().allMatch(module -> module.category() == ModuleCategory.COMBAT),
+                "An empty search must remain scoped to the selected category");
+        List<DIPXModule> spearSearch = ModuleRegistry.search(ModuleCategory.COMBAT, "  sPeAr  ");
+        check(spearSearch.size() == 3
+                        && spearSearch.get(0).name().equals("Spear Inventory HUD")
+                        && spearSearch.stream().allMatch(module -> module.category() == ModuleCategory.SPEAR_PVP),
+                "A non-empty search must find Spear modules globally and preserve registry order");
+        List<DIPXModule> targetSearch = ModuleRegistry.search(ModuleCategory.COMBAT, "Target");
+        check(!targetSearch.isEmpty() && targetSearch.get(0).name().equals("Target Info HUD")
+                        && targetSearch.stream().anyMatch(module -> module.name().equals("Spear Assist HUD")),
+                "Global target search did not include matches outside the selected category");
+        check(ModuleRegistry.search(ModuleCategory.COMBAT, "no-such-dipx-module").isEmpty(),
+                "A query with no matches should return an empty result");
+
         String idleSpear = com.dipx.client.module.CombatHudTelemetry.spearChargeLine(false, 0, 0.0);
         check(idleSpear.equals("Spear charge: IDLE | Horizontal speed: 0.00 b/t"),
                 "Idle spear telemetry is incorrect: " + idleSpear);

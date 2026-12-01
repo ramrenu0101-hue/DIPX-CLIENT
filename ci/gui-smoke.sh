@@ -222,8 +222,25 @@ if [[ -z "$SEARCH_RESULT_COUNT" || "$SEARCH_RESULT_COUNT" -lt 1 \
   tail -n 120 "$LOG"
   exit 1
 fi
+xdotool key ctrl+a BackSpace type --clearmodifiers "Spear"
+SPEAR_RESULT_LINE=""
+for attempt in $(seq 1 20); do
+  SPEAR_RESULT_LINE="$(grep -m 1 'DIPX smoke search results query=spear' "$LOG" || true)"
+  if [[ -n "$SPEAR_RESULT_LINE" ]]; then break; fi
+  sleep 0.5
+done
+SPEAR_RESULT_COUNT="$(sed -nE 's/.*count=([0-9]+).*/\\1/p' <<< "$SPEAR_RESULT_LINE")"
+SPEAR_FIRST_MATCH="$(sed -nE 's/.*first=(.*)$/\\1/p' <<< "$SPEAR_RESULT_LINE")"
+if [[ -z "$SPEAR_RESULT_COUNT" || "$SPEAR_RESULT_COUNT" -lt 3 \\
+    || "$SPEAR_FIRST_MATCH" != "Spear Inventory HUD" ]]; then
+  echo "Global Spear search did not return all three Spear helpers."
+  echo "Observed search result: $SPEAR_RESULT_LINE"
+  tail -n 120 "$LOG"
+  exit 1
+fi
 xdotool key ctrl+a BackSpace
-echo "Real search field filtered and cleared module cards." | tee -a gui-smoke/smoke-status.txt
+echo "Global search found Spear modules across categories and cleared the results." \
+  | tee -a gui-smoke/smoke-status.txt
 
 TABS_LINE="$(grep -m 1 'DIPX smoke tabs' "$LOG" || true)"
 TAB_VALUES="$(sed -nE 's/.*modules=([0-9]+) style=([0-9]+) y=([0-9]+).*/\1 \2 \3/p' <<< "$TABS_LINE")"

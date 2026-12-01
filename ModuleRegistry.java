@@ -3,6 +3,7 @@ package com.dipx.client.module;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /** Registry contains only modules with real behavior wired in DIPXClient. */
@@ -62,6 +63,22 @@ public final class ModuleRegistry {
     /** Returns an immutable snapshot, never a mutable view of registry state. */
     public static synchronized List<DIPXModule> all() {
         return List.copyOf(MODULES);
+    }
+
+    /**
+     * Empty queries stay scoped to the selected category. A non-empty query
+     * searches the complete registry so users can find modules without first
+     * guessing their category. Results preserve registry order for stable UI.
+     */
+    public static synchronized List<DIPXModule> search(ModuleCategory category, String query) {
+        String normalized = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
+        boolean globalSearch = !normalized.isEmpty();
+        return MODULES.stream()
+                .filter(module -> globalSearch || module.category() == category)
+                .filter(module -> normalized.isEmpty()
+                        || module.name().toLowerCase(Locale.ROOT).contains(normalized)
+                        || module.description().toLowerCase(Locale.ROOT).contains(normalized))
+                .toList();
     }
 
     public static synchronized long enabledCount() {

@@ -54,13 +54,8 @@ public final class DIPXScreen extends Screen {
     }
 
     private List<DIPXModule> visibleModules() {
-        String query = searchField == null ? "" : searchField.getText().trim().toLowerCase(Locale.ROOT);
-        return ModuleRegistry.all().stream()
-                .filter(module -> module.category() == selected)
-                .filter(module -> query.isEmpty()
-                        || module.name().toLowerCase(Locale.ROOT).contains(query)
-                        || module.description().toLowerCase(Locale.ROOT).contains(query))
-                .toList();
+        String query = searchField == null ? "" : searchField.getText().trim();
+        return ModuleRegistry.search(selected, query);
     }
 
     private static int pageCount(int count, int perPage) {
@@ -324,9 +319,12 @@ public final class DIPXScreen extends Screen {
 
             // Main content header.
             int contentWidth = layout.contentWidth();
-            String categoryTitle = selected.title.toUpperCase(Locale.ROOT);
+            String query = searchField == null ? "" : searchField.getText().trim();
+            boolean globalSearch = !query.isEmpty();
+            String categoryTitle = globalSearch
+                    ? "SEARCH RESULTS" : selected.title.toUpperCase(Locale.ROOT);
             ctx.drawText(textRenderer, categoryTitle, contentX, y + 72, 0xFFE9D8FF, false);
-            String categorySummary = modules.size() + " AVAILABLE";
+            String categorySummary = modules.size() + (globalSearch ? " MATCHES" : " AVAILABLE");
             int summaryWidth = textRenderer.getWidth(categorySummary);
             if (contentWidth > summaryWidth + 8) {
                 ctx.drawText(textRenderer, categorySummary,
@@ -339,7 +337,8 @@ public final class DIPXScreen extends Screen {
             int start = modulePage * layout.perPage();
             int end = Math.min(start + layout.perPage(), modules.size());
             if (modules.isEmpty()) {
-                ctx.drawText(textRenderer, "NO MODULES IN THIS CATEGORY",
+                ctx.drawText(textRenderer,
+                        globalSearch ? "NO MATCHING MODULES" : "NO MODULES IN THIS CATEGORY",
                         contentX + 6, cardTop + 8, 0xFFB9B2C6, false);
             }
 
@@ -362,8 +361,11 @@ public final class DIPXScreen extends Screen {
 
                 String moduleName = textRenderer.trimToWidth(
                         module.name(), Math.max(1, layout.cardWidth() - 14));
+                String descriptionText = globalSearch
+                        ? module.category().title.toUpperCase(Locale.ROOT) + " / " + module.description()
+                        : module.description();
                 String description = textRenderer.trimToWidth(
-                        module.description(), Math.max(1, layout.cardWidth() - 14));
+                        descriptionText, Math.max(1, layout.cardWidth() - 14));
                 ctx.drawText(textRenderer, moduleName, bx + 7, by + 5, 0xFFF3EDFA, false);
                 if (layout.cardHeight() >= 30) {
                     ctx.drawText(textRenderer, description, bx + 7, by + 18, 0xFFAAA1B7, false);
@@ -392,13 +394,12 @@ public final class DIPXScreen extends Screen {
                         width, height, contentX, cardTop,
                         layout.cardWidth(), layout.cardHeight(), firstModule);
             }
-            String query = searchField == null ? "" : searchField.getText().trim();
-            if (Boolean.getBoolean("dipx.smoke.gui") && query.equalsIgnoreCase("target")
+            if (Boolean.getBoolean("dipx.smoke.gui") && !query.isEmpty()
                     && !smokeSearchLogged) {
                 smokeSearchLogged = true;
                 String firstMatch = modules.isEmpty() ? "none" : modules.get(0).name();
-                LOGGER.info("DIPX smoke search results query=target count={} first={}",
-                        modules.size(), firstMatch);
+                LOGGER.info("DIPX smoke search results query={} count={} first={}",
+                        query.toLowerCase(Locale.ROOT), modules.size(), firstMatch);
             }
             super.render(ctx, mouseX, mouseY, delta);
         } catch (RuntimeException renderError) {
