@@ -23,6 +23,8 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityType;
+import net.minecraft.entity.SpawnReason;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.projectile.ProjectileUtil;
@@ -69,6 +71,7 @@ public final class DIPXClient implements ClientModInitializer {
     private static boolean smokeMaceLandingTestsComplete;
     private static boolean smokeWebEscapeTestsComplete;
     private static boolean smokeSpearChargeTestsComplete;
+    private static boolean smokeSpearSpeedTestsComplete;
     private static final List<BlockPos> smokePearlTestBlocks = new ArrayList<>();
     private static PearlTrajectoryTelemetry.Preview pearlPreview = PearlTrajectoryTelemetry.unavailable();
     private static boolean pearlAvailable;
@@ -543,6 +546,41 @@ public final class DIPXClient implements ClientModInitializer {
     }
 
     /**
+     * Projects the local player's and the entity already under the vanilla crosshair's
+     * velocities onto the player's look axis. No entity query, scan, selection or tracking
+     * occurs here; a missing crosshair entity is deliberately reported as no target.
+     */
+    private static String currentSpearSpeedLine(MinecraftClient client) {
+        if (client.player == null || client.world == null) {
+            return "Spear speed: UNAVAILABLE";
+        }
+
+        var activeStack = client.player.getActiveItem();
+        boolean chargingSpear = client.player.isUsingItem() && activeStack.isIn(ItemTags.SPEARS);
+        boolean mainHandSpear = client.player.getMainHandStack().isIn(ItemTags.SPEARS);
+        boolean offHandSpear = client.player.getOffHandStack().isIn(ItemTags.SPEARS);
+        boolean spearHeld = chargingSpear || mainHandSpear || offHandSpear;
+        var spearStack = chargingSpear ? activeStack
+                : mainHandSpear ? client.player.getMainHandStack()
+                : client.player.getOffHandStack();
+        var kinetic = spearHeld ? spearStack.get(DataComponentTypes.KINETIC_WEAPON) : null;
+        var damageCondition = kinetic == null ? null : kinetic.damageConditions().orElse(null);
+        double minimumAttackerSpeed = damageCondition == null ? Double.NaN
+                : damageCondition.minSpeed();
+        double minimumRelativeSpeed = damageCondition == null ? Double.NaN
+                : damageCondition.minRelativeSpeed();
+
+        Vec3d lookAxis = client.player.getRotationVec(1.0F);
+        double attackerForwardSpeed = client.player.getVelocity().dotProduct(lookAxis) * 20.0;
+        EntityHitResult speedHit = client.crosshairTarget instanceof EntityHitResult hit ? hit : null;
+        double targetForwardSpeed = speedHit == null ? Double.NaN
+                : speedHit.getEntity().getVelocity().dotProduct(lookAxis) * 20.0;
+        return SpearChargeTelemetry.manualSpeedLine(
+                spearHeld, speedHit != null, attackerForwardSpeed,
+                targetForwardSpeed, minimumAttackerSpeed, minimumRelativeSpeed);
+    }
+
+    /**
      * Counts cobweb blocks whose unit cubes overlap the player's current bounding box.
      * This is a read-only contact probe; it does not change movement or send packets.
      */
@@ -875,7 +913,140 @@ public final class DIPXClient implements ClientModInitializer {
         }
     }
 
-    /** Draws a compact side-view arc so it remains readable on touch screens. */
+    /**
+     * Exercises the same crosshair-only Spear speed path used by the HUD in a loaded
+     * singleplayer world. A temporary local Armor Stand supplies deterministic target
+     * velocity; no raycast, entity scan, attack or packet is performed.
+     */
+    private static void runSpearSpeedWorldSmokeTests(MinecraftClient client) {
+        if (!Boolean.getBoolean("dipx.smoke.gui") || !smokeSpearChargeTestsComplete
+                || smokeSpearSpeedTestsComplete || client.player == null || client.world == null) {
+            return;
+        }
+
+        PlayerEntity player = client.player;
+        Vec3d savedVelocity = player.getVelocity();
+        float savedYaw = player.getYaw();
+        float savedPitch = player.getPitch();
+        int selectedSlot = player.getInventory().getSelectedSlot();
+        var savedStack = player.getInventory().getStack(selectedSlot).copy();
+        HitResult savedCrosshairTarget = client.crosshairTarget;
+        Entity target = null;
+        boolean passed = false;
+
+        try {
+            var spearStack = Items.IRON_SPEAR.getDefaultStack();
+            var kinetic = spearStack.get(DataComponentTypes.KINETIC_WEAPON);
+            var damageCondition = kinetic == null ? null
+                    : kinetic.damageConditions().orElse(null);
+            if (damageCondition == null) {
+                throw new IllegalStateException("Iron Spear has no damage-condition speed thresholds");
+            }
+            double minimumAttackerSpeed = damageCondition.minSpeed();
+            double minimumRelativeSpeed = damageCondition.minRelativeSpeed();
+            if (!Double.isFinite(minimumAttackerSpeed) || minimumAttackerSpeed < 0.0
+                    || !Double.isFinite(minimumRelativeSpeed) || minimumRelativeSpeed <= 1.0) {
+                throw new IllegalStateException("Unexpected Iron Spear speed thresholds: attacker="
+                        + minimumAttackerSpeed + " relative=" + minimumRelativeSpeed);
+            }
+
+            player.getInventory().setStack(selectedSlot, spearStack);
+            player.setPitch(0.0F);
+            player.setYaw(0.0F);
+            Vec3d lookAxis = player.getRotationVec(1.0F).normalize();
+            target = EntityType.ARMOR_STAND.create(client.world, SpawnReason.TRIGGERED);
+            if (target == null) {
+                throw new IllegalStateException("Could not create temporary crosshair test entity");
+            }
+            Vec3d targetPosition = player.getEyePos().add(lookAxis.multiply(3.0));
+            target.setPosition(targetPosition.x, targetPosition.y, targetPosition.z);
+            target.setNoGravity(true);
+            client.world.addEntity(target);
+            if (!client.world.hasEntity(target)) {
+                throw new IllegalStateException("Temporary crosshair entity was not added to ClientWorld");
+            }
+            client.crosshairTarget = new EntityHitResult(target, targetPosition);
+
+            double metAttackerSpeed = minimumAttackerSpeed + minimumRelativeSpeed + 2.0;
+            player.setVelocity(lookAxis.multiply(metAttackerSpeed / 20.0));
+            target.setVelocity(Vec3d.ZERO);
+            String met = currentSpearSpeedLine(client);
+            if (!met.contains("SPEED OK")) {
+                throw new IllegalStateException("Expected both Spear speed thresholds to pass: " + met);
+            }
+            LOGGER.info("DIPX spear speed world smoke PASS scenario=thresholds-met result={}", met);
+
+            double lowAttackerSpeed = minimumAttackerSpeed - 1.0;
+            player.setVelocity(lookAxis.multiply(lowAttackerSpeed / 20.0));
+            target.setVelocity(lookAxis.multiply(
+                    (lowAttackerSpeed - minimumRelativeSpeed - 1.0) / 20.0));
+            String attackerLow = currentSpearSpeedLine(client);
+            if (!attackerLow.contains("SPEED LOW")) {
+                throw new IllegalStateException("Low attacker speed was not rejected: " + attackerLow);
+            }
+            LOGGER.info("DIPX spear speed world smoke PASS scenario=attacker-speed-low result={}",
+                    attackerLow);
+
+            double relativeLowAttacker = metAttackerSpeed;
+            double belowRelativeThreshold = minimumRelativeSpeed - 1.0;
+            player.setVelocity(lookAxis.multiply(relativeLowAttacker / 20.0));
+            target.setVelocity(lookAxis.multiply(
+                    (relativeLowAttacker - belowRelativeThreshold) / 20.0));
+            String relativeLow = currentSpearSpeedLine(client);
+            if (!relativeLow.contains("SPEED LOW")) {
+                throw new IllegalStateException("Low relative speed was not rejected: " + relativeLow);
+            }
+            LOGGER.info("DIPX spear speed world smoke PASS scenario=relative-speed-low result={}",
+                    relativeLow);
+
+            double nonClosingAttacker = minimumAttackerSpeed + 1.0;
+            player.setVelocity(lookAxis.multiply(nonClosingAttacker / 20.0));
+            target.setVelocity(lookAxis.multiply((nonClosingAttacker + 1.0) / 20.0));
+            String nonClosing = currentSpearSpeedLine(client);
+            if (!nonClosing.contains("SPEED LOW") || !nonClosing.contains("Rel 0.0/")) {
+                throw new IllegalStateException("Non-closing target velocity was not rejected: " + nonClosing);
+            }
+            LOGGER.info("DIPX spear speed world smoke PASS scenario=non-closing result={}", nonClosing);
+
+            player.setYaw(90.0F);
+            Vec3d rotatedLookAxis = player.getRotationVec(1.0F).normalize();
+            player.setVelocity(rotatedLookAxis.multiply(metAttackerSpeed / 20.0));
+            target.setVelocity(Vec3d.ZERO);
+            String rotated = currentSpearSpeedLine(client);
+            if (!rotated.contains("SPEED OK")) {
+                throw new IllegalStateException("Spear speed projection did not follow the rotated look axis: "
+                        + rotated);
+            }
+            LOGGER.info("DIPX spear speed world smoke PASS scenario=rotated-look-axis result={}", rotated);
+
+            client.crosshairTarget = null;
+            player.setVelocity(rotatedLookAxis.multiply(metAttackerSpeed / 20.0));
+            String noTarget = currentSpearSpeedLine(client);
+            if (!noTarget.contains("Rel --/") || noTarget.contains("SPEED OK")
+                    || noTarget.contains("SPEED LOW")) {
+                throw new IllegalStateException("No-target speed line must not claim a relative-speed result: "
+                        + noTarget);
+            }
+            LOGGER.info("DIPX spear speed world smoke PASS scenario=no-target result={}", noTarget);
+            passed = true;
+        } catch (Throwable error) {
+            LOGGER.error("DIPX spear speed world smoke FAILED", error);
+        } finally {
+            client.crosshairTarget = savedCrosshairTarget;
+            player.getInventory().setStack(selectedSlot, savedStack);
+            player.setVelocity(savedVelocity);
+            player.setYaw(savedYaw);
+            player.setPitch(savedPitch);
+            if (target != null) target.discard();
+            smokeSpearSpeedTestsComplete = true;
+        }
+
+        if (passed) {
+            LOGGER.info("DIPX spear speed world smoke complete scenarios=6");
+        }
+    }
+
+    /** Draws a compact side-view arc so it remains readable on touch screens.
     private static void drawPearlGraph(DrawContext context, MinecraftClient client,
                                        PearlTrajectoryTelemetry.Preview preview) {
         if (preview == null || preview.points().size() < 2) return;
@@ -1140,6 +1311,7 @@ public final class DIPXClient implements ClientModInitializer {
                 runMaceLandingWorldSmokeTests(client);
                 runWebEscapeWorldSmokeTests(client);
                 runSpearChargeWorldSmokeTests(client);
+                runSpearSpeedWorldSmokeTests(client);
             }
         });
 
@@ -1306,24 +1478,8 @@ public final class DIPXClient implements ClientModInitializer {
                         x, y, 0xFF9CE8FF, true);
                 y += 12;
 
-                // Read-only threshold estimate for the entity already under the
-                // crosshair. No entity scanning, target selection, aim or attack.
-                var damageCondition = kinetic == null ? null
-                        : kinetic.damageConditions().orElse(null);
-                double minimumAttackerSpeed = damageCondition == null ? Double.NaN
-                        : damageCondition.minSpeed();
-                double minimumRelativeSpeed = damageCondition == null ? Double.NaN
-                        : damageCondition.minRelativeSpeed();
-                Vec3d lookAxis = client.player.getRotationVec(1.0F);
-                double attackerForwardSpeed = client.player.getVelocity().dotProduct(lookAxis) * 20.0;
-                EntityHitResult speedHit = client.crosshairTarget instanceof EntityHitResult hit
-                        ? hit : null;
-                boolean targetUnderCrosshair = speedHit != null;
-                double targetForwardSpeed = speedHit == null ? Double.NaN
-                        : speedHit.getEntity().getVelocity().dotProduct(lookAxis) * 20.0;
-                String spearSpeed = SpearChargeTelemetry.manualSpeedLine(
-                        spearHeld, targetUnderCrosshair, attackerForwardSpeed,
-                        targetForwardSpeed, minimumAttackerSpeed, minimumRelativeSpeed);
+                // Shared read-only path: the entity already under the vanilla crosshair only.
+                String spearSpeed = currentSpearSpeedLine(client);
                 spearSpeed = client.textRenderer.trimToWidth(spearSpeed, availableHudWidth);
                 drawContext.drawText(client.textRenderer, Text.literal(spearSpeed),
                         x, y, 0xFF9CE8FF, true);

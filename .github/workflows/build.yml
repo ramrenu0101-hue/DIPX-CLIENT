@@ -153,6 +153,9 @@ jobs:
           grep -q "manualSpeedLine" ci/ModuleRegistrySmokeTest.java
           grep -q "DataComponentTypes.KINETIC_WEAPON" DIPXClient.java
           grep -q "DIPX spear charge world smoke" DIPXClient.java
+          grep -q "currentSpearSpeedLine(client)" DIPXClient.java
+          grep -q "DIPX spear speed world smoke" DIPXClient.java
+          grep -q "EntityType.ARMOR_STAND.create" DIPXClient.java
           grep -q "SpearChargeTelemetry" ci/ModuleRegistrySmokeTest.java
           grep -q "Web Escape HUD" ModuleRegistry.java
           grep -q "ModuleConfigStore.load" DIPXClient.java

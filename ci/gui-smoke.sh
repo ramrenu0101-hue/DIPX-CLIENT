@@ -335,3 +335,27 @@ for scenario in vanilla-component engaged tired disengaged ended; do
 done
 echo "Loaded singleplayer world: vanilla Iron Spear component and Engaged/Tired/Disengaged charge windows passed." \
   | tee -a gui-smoke/smoke-status.txt
+
+for attempt in $(seq 1 60); do
+  if grep -q "DIPX spear speed world smoke complete scenarios=6" "$LOG"; then break; fi
+  if grep -q "DIPX spear speed world smoke FAILED" "$LOG"; then
+    echo "Loaded-world Spear projected-speed integration test failed."
+    tail -n 180 "$LOG"
+    exit 1
+  fi
+  sleep 2
+done
+if ! grep -q "DIPX spear speed world smoke complete scenarios=6" "$LOG"; then
+  echo "Timed out waiting for the loaded-world Spear projected-speed integration test."
+  tail -n 180 "$LOG"
+  exit 1
+fi
+for scenario in thresholds-met attacker-speed-low relative-speed-low non-closing rotated-look-axis no-target; do
+  if ! grep -Fq "DIPX spear speed world smoke PASS scenario=$scenario " "$LOG"; then
+    echo "Missing passing Spear projected-speed world scenario: $scenario"
+    tail -n 180 "$LOG"
+    exit 1
+  fi
+done
+echo "Loaded singleplayer world: crosshair-only Spear speed projections passed six velocity/orientation scenarios." \
+  | tee -a gui-smoke/smoke-status.txt
