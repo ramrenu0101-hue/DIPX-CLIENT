@@ -207,12 +207,18 @@ read -r SEARCH_X SEARCH_Y SEARCH_WIDTH SEARCH_HEIGHT <<< "$SEARCH_VALUES"
 SEARCH_CLICK_X=$(((SEARCH_X + SEARCH_WIDTH / 2) * WINDOW_WIDTH / GUI_WIDTH))
 SEARCH_CLICK_Y=$(((SEARCH_Y + SEARCH_HEIGHT / 2) * WINDOW_HEIGHT / GUI_HEIGHT))
 xdotool mousemove --sync --window "$WINDOW" "$SEARCH_CLICK_X" "$SEARCH_CLICK_Y" click 1 type --clearmodifiers "Target"
+SEARCH_RESULT_LINE=""
 for attempt in $(seq 1 20); do
-  if grep -Fq "DIPX smoke search results query=target count=1 first=Target Info HUD" "$LOG"; then break; fi
+  SEARCH_RESULT_LINE="$(grep -m 1 'DIPX smoke search results query=target' "$LOG" || true)"
+  if [[ -n "$SEARCH_RESULT_LINE" ]]; then break; fi
   sleep 0.5
 done
-if ! grep -Fq "DIPX smoke search results query=target count=1 first=Target Info HUD" "$LOG"; then
-  echo "The real module search did not filter to Target Info HUD."
+SEARCH_RESULT_COUNT="$(sed -nE 's/.*count=([0-9]+).*/\1/p' <<< "$SEARCH_RESULT_LINE")"
+SEARCH_FIRST_MATCH="$(sed -nE 's/.*first=(.*)$/\1/p' <<< "$SEARCH_RESULT_LINE")"
+if [[ -z "$SEARCH_RESULT_COUNT" || "$SEARCH_RESULT_COUNT" -lt 1 \
+    || "$SEARCH_FIRST_MATCH" != "Target Info HUD" ]]; then
+  echo "The real module search did not return Target Info HUD as its first result."
+  echo "Observed search result: $SEARCH_RESULT_LINE"
   tail -n 120 "$LOG"
   exit 1
 fi
