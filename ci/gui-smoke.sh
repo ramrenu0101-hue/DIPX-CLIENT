@@ -196,6 +196,89 @@ if [[ ! -f "$CONFIG_FILE" ]] || ! grep -Fq 'module.Target\ Info\ HUD=true' "$CON
 fi
 echo "Real card click saved and reloaded Target Info HUD=true." | tee -a gui-smoke/smoke-status.txt
 
+SEARCH_LINE="$(grep -m 1 'DIPX smoke search field' "$LOG" || true)"
+SEARCH_VALUES="$(sed -nE 's/.*x=([0-9]+) y=([0-9]+) width=([0-9]+) height=([0-9]+).*/\1 \2 \3 \4/p' <<< "$SEARCH_LINE")"
+if [[ -z "$SEARCH_VALUES" ]]; then
+  echo "Could not resolve the real DIPX search field."
+  tail -n 100 "$LOG"
+  exit 1
+fi
+read -r SEARCH_X SEARCH_Y SEARCH_WIDTH SEARCH_HEIGHT <<< "$SEARCH_VALUES"
+SEARCH_CLICK_X=$(((SEARCH_X + SEARCH_WIDTH / 2) * WINDOW_WIDTH / GUI_WIDTH))
+SEARCH_CLICK_Y=$(((SEARCH_Y + SEARCH_HEIGHT / 2) * WINDOW_HEIGHT / GUI_HEIGHT))
+xdotool mousemove --sync --window "$WINDOW" "$SEARCH_CLICK_X" "$SEARCH_CLICK_Y" click 1 type --clearmodifiers "Target"
+for attempt in $(seq 1 20); do
+  if grep -Fq "DIPX smoke search results query=target count=1 first=Target Info HUD" "$LOG"; then break; fi
+  sleep 0.5
+done
+if ! grep -Fq "DIPX smoke search results query=target count=1 first=Target Info HUD" "$LOG"; then
+  echo "The real module search did not filter to Target Info HUD."
+  tail -n 120 "$LOG"
+  exit 1
+fi
+xdotool key ctrl+a BackSpace
+echo "Real search field filtered and cleared module cards." | tee -a gui-smoke/smoke-status.txt
+
+TABS_LINE="$(grep -m 1 'DIPX smoke tabs' "$LOG" || true)"
+TAB_VALUES="$(sed -nE 's/.*modules=([0-9]+) style=([0-9]+) y=([0-9]+).*/\1 \2 \3/p' <<< "$TABS_LINE")"
+if [[ -z "$TAB_VALUES" ]]; then
+  echo "Could not resolve the real DIPX top tabs."
+  tail -n 100 "$LOG"
+  exit 1
+fi
+read -r MODULE_TAB_X STYLE_TAB_X TAB_Y <<< "$TAB_VALUES"
+STYLE_CLICK_X=$(((STYLE_TAB_X + 27) * WINDOW_WIDTH / GUI_WIDTH))
+TAB_CLICK_Y=$(((TAB_Y + 8) * WINDOW_HEIGHT / GUI_HEIGHT))
+xdotool mousemove --sync --window "$WINDOW" "$STYLE_CLICK_X" "$TAB_CLICK_Y" click 1
+for attempt in $(seq 1 20); do
+  if grep -Fq "DIPX smoke style page rendered themes=40" "$LOG"; then break; fi
+  sleep 0.5
+done
+if ! grep -Fq "DIPX smoke style page rendered themes=40" "$LOG"; then
+  echo "The real DIPX Style page did not render its 40 theme presets."
+  tail -n 120 "$LOG"
+  exit 1
+fi
+GRID_LINE="$(grep -m 1 'DIPX smoke style grid' "$LOG" || true)"
+GRID_VALUES="$(sed -nE 's/.*grid x=([0-9]+) y=([0-9]+) columns=([0-9]+) swatchWidth=([0-9]+).*/\1 \2 \3 \4/p' <<< "$GRID_LINE")"
+if [[ -z "$GRID_VALUES" ]]; then
+  echo "Could not resolve the real 40-theme palette grid."
+  tail -n 100 "$LOG"
+  exit 1
+fi
+read -r GRID_X GRID_Y GRID_COLUMNS SWATCH_WIDTH <<< "$GRID_VALUES"
+THEME_INDEX=16
+THEME_COLUMN=$((THEME_INDEX % GRID_COLUMNS))
+THEME_ROW=$((THEME_INDEX / GRID_COLUMNS))
+THEME_LOGICAL_X=$((GRID_X + THEME_COLUMN * (SWATCH_WIDTH + 4) + SWATCH_WIDTH / 2))
+THEME_LOGICAL_Y=$((GRID_Y + THEME_ROW * 21 + 8))
+THEME_CLICK_X=$((THEME_LOGICAL_X * WINDOW_WIDTH / GUI_WIDTH))
+THEME_CLICK_Y=$((THEME_LOGICAL_Y * WINDOW_HEIGHT / GUI_HEIGHT))
+xdotool mousemove --sync --window "$WINDOW" "$THEME_CLICK_X" "$THEME_CLICK_Y" click 1
+for attempt in $(seq 1 20); do
+  if grep -Fq "DIPX smoke theme changed index=16" "$LOG"; then break; fi
+  sleep 0.5
+done
+if ! grep -Fq "DIPX smoke theme changed index=16" "$LOG"; then
+  echo "A real palette click did not select theme 17."
+  tail -n 120 "$LOG"
+  exit 1
+fi
+if [[ ! -f "$SMOKE_CONFIG_DIR/dipx-ui.properties" ]] \
+    || ! grep -Fq 'themeIndex=16' "$SMOKE_CONFIG_DIR/dipx-ui.properties"; then
+  echo "Theme selection was not persisted to the isolated UI settings file."
+  cat "$SMOKE_CONFIG_DIR/dipx-ui.properties" 2>/dev/null || true
+  exit 1
+fi
+MODULE_CLICK_X=$(((MODULE_TAB_X + 29) * WINDOW_WIDTH / GUI_WIDTH))
+xdotool mousemove --sync --window "$WINDOW" "$MODULE_CLICK_X" "$TAB_CLICK_Y" click 1
+for attempt in $(seq 1 20); do
+  if grep -Fq "DIPX smoke modules tab selected" "$LOG"; then break; fi
+  sleep 0.5
+done
+echo "Real search, top-tab navigation, 40-theme palette and persisted theme selection passed." \
+  | tee -a gui-smoke/smoke-status.txt
+
 sleep 2
 if grep -q "DIPX GUI closed" "$LOG"; then
   echo "DIPX GUI closed unexpectedly while idle."

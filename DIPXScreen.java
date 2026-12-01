@@ -4,13 +4,21 @@ import com.dipx.client.DIPXClient;
 import com.dipx.client.module.DIPXModule;
 import com.dipx.client.module.ModuleCategory;
 import com.dipx.client.module.ModuleRegistry;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.Click;
+import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Properties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -25,8 +33,19 @@ public final class DIPXScreen extends Screen {
     private static final int CARD_GAP = 6;
     private static boolean renderFailureLogged;
     private static boolean smokeRenderLogged;
+    private static boolean smokeControlsLogged;
+    private static boolean smokeSearchLogged;
+    private static boolean smokeStyleLogged;
+    private static boolean uiSettingsLoaded;
+    private static final int THEME_COUNT = 40;
+    private static int themeIndex;
+    private static double uiScale = 1.0;
+
+    private enum Page { MODULES, STYLE }
 
     private ModuleCategory selected = ModuleCategory.COMBAT;
+    private Page page = Page.MODULES;
+    private TextFieldWidget searchField;
     private int modulePage;
     private int categoryPage;
 
@@ -35,8 +54,12 @@ public final class DIPXScreen extends Screen {
     }
 
     private List<DIPXModule> visibleModules() {
+        String query = searchField == null ? "" : searchField.getText().trim().toLowerCase(Locale.ROOT);
         return ModuleRegistry.all().stream()
                 .filter(module -> module.category() == selected)
+                .filter(module -> query.isEmpty()
+                        || module.name().toLowerCase(Locale.ROOT).contains(query)
+                        || module.description().toLowerCase(Locale.ROOT).contains(query))
                 .toList();
     }
 
@@ -44,10 +67,168 @@ public final class DIPXScreen extends Screen {
         return Math.max(1, (count + Math.max(1, perPage) - 1) / Math.max(1, perPage));
     }
 
+    private static Path uiSettingsPath() {
+        String override = System.getProperty("dipx.smoke.configDir");
+        Path directory = override == null || override.isBlank()
+                ? FabricLoader.getInstance().getConfigDir() : Path.of(override);
+        return directory.resolve("dipx-ui.properties");
+    }
+
+    private static void loadUiSettings() {
+        if (uiSettingsLoaded) return;
+        uiSettingsLoaded = true;
+        Path path = uiSettingsPath();
+        if (!Files.isRegularFile(path)) return;
+        Properties settings = new Properties();
+        try (InputStream input = Files.newInputStream(path)) {
+            settings.load(input);
+            themeIndex = Math.max(0, Math.min(THEME_COUNT - 1,
+                    Integer.parseInt(settings.getProperty("themeIndex", "0"))));
+            double loadedScale = Double.parseDouble(settings.getProperty("uiScale", "1.0"));
+            uiScale = Double.isFinite(loadedScale)
+                    ? Math.max(0.85, Math.min(1.15, loadedScale)) : 1.0;
+        } catch (IOException | NumberFormatException error) {
+            LOGGER.warn("Could not load DIPX appearance settings; using defaults", error);
+            themeIndex = 0;
+            uiScale = 1.0;
+        }
+    }
+
+    private static void saveUiSettings() {
+        Path path = uiSettingsPath();
+        Properties settings = new Properties();
+        settings.setProperty("themeIndex", Integer.toString(themeIndex));
+        settings.setProperty("uiScale", String.format(Locale.ROOT, "%.2f", uiScale));
+        try {
+            Files.createDirectories(path.getParent());
+            try (OutputStream output = Files.newOutputStream(path)) {
+                settings.store(output, "DIPX appearance settings");
+            }
+        } catch (IOException | SecurityException error) {
+            LOGGER.warn("Could not save DIPX appearance settings", error);
+        }
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        loadUiSettings();
+        DIPXLayout layout = DIPXLayout.calculate(width, height, uiScale);
+        int searchWidth = Math.max(1, layout.contentWidth() - 136);
+        searchField = addDrawableChild(new TextFieldWidget(
+                textRenderer, layout.panelX() + layout.contentX() + 130,
+                layout.panelY() + 45, searchWidth, 18, Text.literal("Search modules")));
+        searchField.setPlaceholder(Text.literal("Search modules..."));
+        searchField.setMaxLength(32);
+        searchField.setTextShadow(false);
+        searchField.setChangedListener(query -> {
+            modulePage = 0;
+            smokeSearchLogged = false;
+        });
+        searchField.setVisible(searchWidth >= 70);
+    }
+
+    @Override
+    public void renderBackground(DrawContext context, int mouseX, int mouseY, float delta) {
+        // The custom dark panel and dim layer are drawn in render(); avoid a second vanilla overlay.
+    }
+
+    private static int themeAccent(int index) {
+        double hue = ((index * 137.508) % 360.0) / 60.0;
+        double saturation = 0.58 + (index % 5) * 0.065;
+        double value = 0.74 + ((index / 5) % 2) * 0.10;
+        double chroma = value * saturation;
+        double secondary = chroma * (1.0 - Math.abs(hue % 2.0 - 1.0));
+        double match = value - chroma;
+        double red, green, blue;
+        if (hue < 1.0) { red = chroma; green = secondary; blue = 0.0; }
+        else if (hue < 2.0) { red = secondary; green = chroma; blue = 0.0; }
+        else if (hue < 3.0) { red = 0.0; green = chroma; blue = secondary; }
+        else if (hue < 4.0) { red = 0.0; green = secondary; blue = chroma; }
+        else if (hue < 5.0) { red = secondary; green = 0.0; blue = chroma; }
+        else { red = chroma; green = 0.0; blue = secondary; }
+        int r = (int) Math.round((red + match) * 255.0);
+        int g = (int) Math.round((green + match) * 255.0);
+        int b = (int) Math.round((blue + match) * 255.0);
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
+    private static int blend(int foreground, int background, double amount) {
+        double t = Math.max(0.0, Math.min(1.0, amount));
+        int r = (int) Math.round(((foreground >> 16) & 255) * t + ((background >> 16) & 255) * (1.0 - t));
+        int g = (int) Math.round(((foreground >> 8) & 255) * t + ((background >> 8) & 255) * (1.0 - t));
+        int b = (int) Math.round((foreground & 255) * t + (background & 255) * (1.0 - t));
+        return 0xFF000000 | (r << 16) | (g << 8) | b;
+    }
+
+    private static void drawTab(DrawContext context, net.minecraft.client.font.TextRenderer renderer,
+                                int x, int y, int width, int height, String label,
+                                boolean active, int accent) {
+        context.fill(x, y, x + width, y + height,
+                active ? blend(accent, 0xFF1D1A27, 0.38) : 0xFF1D1A27);
+        context.fill(x, y, x + width, y + 1, active ? accent : 0xFF403849);
+        context.drawText(renderer, label, x + 5, y + 4,
+                active ? 0xFFFFFFFF : 0xFFB9B2C6, false);
+    }
+
+    private void drawStylePage(DrawContext context, DIPXLayout layout, int mouseX, int mouseY,
+                               int x, int y, int w, int h, int footerY, int accent) {
+        int contentX = x + 12;
+        int contentWidth = Math.max(1, w - 24);
+        context.fill(x + 8, y + 69, x + w - 8, footerY - 4, 0xFF1D1A27);
+        context.drawText(textRenderer, "APPEARANCE", contentX, y + 73, 0xFFE9D8FF, false);
+        context.drawText(textRenderer, THEME_COUNT + " THEMES",
+                x + w - 78, y + 73, 0xFF91889F, false);
+
+        int columns = Math.max(4, Math.min(10, contentWidth / 28));
+        int gap = 4;
+        int swatchWidth = Math.max(1, (contentWidth - gap * (columns - 1)) / columns);
+        int swatchHeight = 16;
+        int rowGap = 5;
+        int gridX = contentX;
+        int gridY = y + layout.contentTop();
+        for (int index = 0; index < THEME_COUNT; index++) {
+            int column = index % columns;
+            int row = index / columns;
+            int sx = gridX + column * (swatchWidth + gap);
+            int sy = gridY + row * (swatchHeight + rowGap);
+            int color = themeAccent(index);
+            context.fill(sx, sy, sx + swatchWidth, sy + swatchHeight, color);
+            if (index == themeIndex) {
+                context.fill(sx, sy, sx + swatchWidth, sy + 2, 0xFFFFFFFF);
+                context.fill(sx, sy + swatchHeight - 2, sx + swatchWidth, sy + swatchHeight, 0xFFFFFFFF);
+            } else if (mouseX >= sx && mouseX <= sx + swatchWidth
+                    && mouseY >= sy && mouseY <= sy + swatchHeight) {
+                context.fill(sx, sy, sx + swatchWidth, sy + 1, 0xFFFFFFFF);
+            }
+            context.drawText(textRenderer, String.format(Locale.ROOT, "%02d", index + 1),
+                    sx + 3, sy + 4, 0xFFFFFFFF, false);
+        }
+
+        int sliderY = footerY - 15;
+        int sliderX = contentX + 54;
+        int sliderWidth = Math.max(40, contentWidth - 112);
+        context.drawText(textRenderer, "SCALE", contentX, sliderY - 4, 0xFFB9B2C6, false);
+        context.fill(sliderX, sliderY, sliderX + sliderWidth, sliderY + 3, 0xFF51485D);
+        int knobX = sliderX + (int) Math.round((uiScale - 0.85) / 0.30 * (sliderWidth - 1));
+        context.fill(knobX - 2, sliderY - 4, knobX + 3, sliderY + 7, accent);
+        context.drawText(textRenderer, String.format(Locale.ROOT, "%.2fx", uiScale),
+                sliderX + sliderWidth + 6, sliderY - 4, 0xFFE9D8FF, false);
+
+        if (Boolean.getBoolean("dipx.smoke.gui") && !smokeStyleLogged) {
+            smokeStyleLogged = true;
+            LOGGER.info("DIPX smoke style page rendered themes={} selected={} scale={}",
+                    THEME_COUNT, themeIndex, String.format(Locale.ROOT, "%.2f", uiScale));
+            LOGGER.info("DIPX smoke style grid x={} y={} columns={} swatchWidth={} swatchHeight=16 gap=4 rowGap=5",
+                    gridX, gridY, columns, swatchWidth);
+        }
+    }
+
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         try {
-            DIPXLayout layout = DIPXLayout.calculate(width, height);
+            loadUiSettings();
+            DIPXLayout layout = DIPXLayout.calculate(width, height, uiScale);
             int x = layout.panelX();
             int y = layout.panelY();
             int w = layout.panelWidth();
@@ -63,11 +244,21 @@ public final class DIPXScreen extends Screen {
             modulePage = Math.max(0, Math.min(modulePage, modulePages - 1));
 
             int footerY = y + h - layout.footerHeight();
+            int accent = themeAccent(themeIndex);
+            int contentX = x + layout.contentX();
+            int tabY = y + 46;
+            int styleTabX = contentX + 64;
+            if (searchField != null) {
+                searchField.setX(contentX + 130);
+                searchField.setY(tabY - 1);
+                searchField.setWidth(Math.max(1, layout.contentWidth() - 136));
+                searchField.setVisible(page == Page.MODULES && searchField.getWidth() >= 70);
+            }
 
             // Full-screen dim and a compact, high-contrast panel.
             ctx.fill(0, 0, width, height, 0xFF0B0912);
             ctx.fill(x, y, x + w, y + h, 0xFF14131D);
-            ctx.fill(x, y, x + w, y + 2, 0xFFB46CFF);
+            ctx.fill(x, y, x + w, y + 2, accent);
             ctx.fill(x + 8, y + 43, x + w - 8, y + 44, 0xFF383241);
 
             // DIPX identity and live registry status.
@@ -78,6 +269,29 @@ public final class DIPXScreen extends Screen {
             int statusWidth = textRenderer.getWidth(registryStatus);
             ctx.drawText(textRenderer, registryStatus,
                     x + w - statusWidth - 12, y + 15, 0xFFB98BFF, false);
+
+            drawTab(ctx, textRenderer, contentX, tabY, 58, 17, "MODULES",
+                    page == Page.MODULES, accent);
+            drawTab(ctx, textRenderer, styleTabX, tabY, 54, 17, "STYLE",
+                    page == Page.STYLE, accent);
+            if (Boolean.getBoolean("dipx.smoke.gui") && !smokeControlsLogged) {
+                smokeControlsLogged = true;
+                LOGGER.info("DIPX smoke tabs modules={} style={} y={} width=58 height=17",
+                        contentX, styleTabX, tabY);
+                if (searchField != null) {
+                    LOGGER.info("DIPX smoke search field x={} y={} width={} height={}",
+                            searchField.getX(), searchField.getY(),
+                            searchField.getWidth(), searchField.getHeight());
+                }
+            }
+
+            if (page == Page.STYLE) {
+                drawStylePage(ctx, layout, mouseX, mouseY, x, y, w, h, footerY, accent);
+                ctx.drawText(textRenderer, "ACTIVE THEME " + (themeIndex + 1) + "/" + THEME_COUNT,
+                        contentX, footerY + 5, 0xFF9E95AA, false);
+                super.render(ctx, mouseX, mouseY, delta);
+                return;
+            }
 
             // Sidebar.
             int sidebarRight = x + layout.sidebarWidth();
@@ -92,8 +306,9 @@ public final class DIPXScreen extends Screen {
                 int cy = categoryTop + row * CATEGORY_ROW;
                 boolean active = categories[i] == selected;
                 if (active) {
-                    ctx.fill(x + 10, cy - 3, sidebarRight - 4, cy + 15, 0xFF563477);
-                    ctx.fill(x + 10, cy - 3, x + 12, cy + 15, 0xFFCB8DFF);
+                    ctx.fill(x + 10, cy - 3, sidebarRight - 4, cy + 15,
+                            blend(accent, 0xFF1D1A27, 0.42));
+                    ctx.fill(x + 10, cy - 3, x + 12, cy + 15, accent);
                 }
                 String label = textRenderer.trimToWidth(
                         categories[i].title, Math.max(1, layout.sidebarWidth() - 25));
@@ -111,12 +326,12 @@ public final class DIPXScreen extends Screen {
             int contentX = x + layout.contentX();
             int contentWidth = layout.contentWidth();
             String categoryTitle = selected.title.toUpperCase(Locale.ROOT);
-            ctx.drawText(textRenderer, categoryTitle, contentX, y + 50, 0xFFE9D8FF, false);
+            ctx.drawText(textRenderer, categoryTitle, contentX, y + 72, 0xFFE9D8FF, false);
             String categorySummary = modules.size() + " AVAILABLE";
             int summaryWidth = textRenderer.getWidth(categorySummary);
             if (contentWidth > summaryWidth + 8) {
                 ctx.drawText(textRenderer, categorySummary,
-                        contentX + contentWidth - summaryWidth, y + 50, 0xFF91889F, false);
+                        contentX + contentWidth - summaryWidth, y + 72, 0xFF91889F, false);
             }
 
             // Touch-friendly module cards. Every visible card maps to the same
@@ -138,10 +353,13 @@ public final class DIPXScreen extends Screen {
                 DIPXModule module = modules.get(i);
                 boolean enabled = module.enabled();
 
+                boolean hovered = mouseX >= bx && mouseX <= bx + layout.cardWidth()
+                        && mouseY >= by && mouseY <= by + layout.cardHeight();
                 ctx.fill(bx, by, bx + layout.cardWidth(), by + layout.cardHeight(),
-                        enabled ? 0xFF382648 : 0xFF25232E);
-                ctx.fill(bx, by, bx + 2, by + layout.cardHeight(),
-                        enabled ? 0xFFCB8DFF : 0xFF625A6D);
+                        hovered ? 0xFF302B3A
+                                : enabled ? blend(accent, 0xFF25232E, 0.28) : 0xFF25232E);
+                ctx.fill(bx, by, bx + (hovered || enabled ? 3 : 2), by + layout.cardHeight(),
+                        hovered || enabled ? accent : 0xFF625A6D);
 
                 String moduleName = textRenderer.trimToWidth(
                         module.name(), Math.max(1, layout.cardWidth() - 14));
@@ -175,6 +393,15 @@ public final class DIPXScreen extends Screen {
                         width, height, contentX, cardTop,
                         layout.cardWidth(), layout.cardHeight(), firstModule);
             }
+            String query = searchField == null ? "" : searchField.getText().trim();
+            if (Boolean.getBoolean("dipx.smoke.gui") && query.equalsIgnoreCase("target")
+                    && !smokeSearchLogged) {
+                smokeSearchLogged = true;
+                String firstMatch = modules.isEmpty() ? "none" : modules.get(0).name();
+                LOGGER.info("DIPX smoke search results query=target count={} first={}",
+                        modules.size(), firstMatch);
+            }
+            super.render(ctx, mouseX, mouseY, delta);
         } catch (RuntimeException renderError) {
             // Keep the screen alive after recoverable renderer errors, but retain
             // the full stack trace in latest.log instead of silently hiding it.
@@ -189,11 +416,75 @@ public final class DIPXScreen extends Screen {
     public boolean mouseClicked(Click click, boolean doubled) {
         if (click.button() != 0) return super.mouseClicked(click, doubled);
 
-        DIPXLayout layout = DIPXLayout.calculate(width, height);
+        loadUiSettings();
+        DIPXLayout layout = DIPXLayout.calculate(width, height, uiScale);
         int x = layout.panelX();
         int y = layout.panelY();
         int h = layout.panelHeight();
         int sidebarRight = x + layout.sidebarWidth();
+        int contentX = x + layout.contentX();
+        int tabY = y + 46;
+        int styleTabX = contentX + 64;
+
+        if (click.x() >= contentX && click.x() <= contentX + 58
+                && click.y() >= tabY && click.y() <= tabY + 17) {
+            page = Page.MODULES;
+            if (searchField != null) searchField.setVisible(true);
+            if (Boolean.getBoolean("dipx.smoke.gui")) LOGGER.info("DIPX smoke modules tab selected");
+            return true;
+        }
+        if (click.x() >= styleTabX && click.x() <= styleTabX + 54
+                && click.y() >= tabY && click.y() <= tabY + 17) {
+            page = Page.STYLE;
+            if (searchField != null) {
+                searchField.setVisible(false);
+                searchField.setFocused(false);
+            }
+            if (Boolean.getBoolean("dipx.smoke.gui")) LOGGER.info("DIPX smoke style tab selected");
+            return true;
+        }
+
+        if (page == Page.STYLE) {
+            int styleX = x + 12;
+            int styleWidth = Math.max(1, layout.panelWidth() - 24);
+            int columns = Math.max(4, Math.min(10, styleWidth / 28));
+            int gap = 4;
+            int swatchWidth = Math.max(1, (styleWidth - gap * (columns - 1)) / columns);
+            int swatchHeight = 16;
+            int rowGap = 5;
+            int gridY = y + layout.contentTop();
+            if (click.x() >= styleX && click.x() <= styleX + styleWidth
+                    && click.y() >= gridY) {
+                int column = (int) ((click.x() - styleX) / (swatchWidth + gap));
+                int row = (int) ((click.y() - gridY) / (swatchHeight + rowGap));
+                int index = row * columns + column;
+                int sx = styleX + column * (swatchWidth + gap);
+                int sy = gridY + row * (swatchHeight + rowGap);
+                if (index >= 0 && index < THEME_COUNT && column < columns
+                        && click.x() >= sx && click.x() <= sx + swatchWidth
+                        && click.y() >= sy && click.y() <= sy + swatchHeight) {
+                    themeIndex = index;
+                    saveUiSettings();
+                    if (Boolean.getBoolean("dipx.smoke.gui")) {
+                        LOGGER.info("DIPX smoke theme changed index={}", themeIndex);
+                    }
+                    return true;
+                }
+            }
+
+            int footerYStyle = y + h - layout.footerHeight();
+            int sliderY = footerYStyle - 15;
+            int sliderX = styleX + 54;
+            int sliderWidth = Math.max(40, styleWidth - 112);
+            if (click.x() >= sliderX && click.x() <= sliderX + sliderWidth
+                    && click.y() >= sliderY - 5 && click.y() <= sliderY + 8) {
+                double ratio = (click.x() - sliderX) / (double) sliderWidth;
+                uiScale = 0.85 + Math.max(0.0, Math.min(1.0, ratio)) * 0.30;
+                saveUiSettings();
+                return true;
+            }
+            return super.mouseClicked(click, doubled);
+        }
         int footerY = y + h - layout.footerHeight();
         double mouseX = click.x();
         double mouseY = click.y();
@@ -224,7 +515,6 @@ public final class DIPXScreen extends Screen {
 
         List<DIPXModule> modules = visibleModules();
         int pages = pageCount(modules.size(), layout.perPage());
-        int contentX = x + layout.contentX();
         int cardTop = y + layout.contentTop();
         int start = modulePage * layout.perPage();
         int end = Math.min(start + layout.perPage(), modules.size());

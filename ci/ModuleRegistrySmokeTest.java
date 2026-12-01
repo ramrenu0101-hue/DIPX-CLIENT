@@ -441,6 +441,20 @@ public final class ModuleRegistrySmokeTest {
             }
         }
 
+        DIPXLayout compact = DIPXLayout.calculate(427, 240, 0.85);
+        DIPXLayout expanded = DIPXLayout.calculate(854, 480, 1.15);
+        DIPXLayout invalidScale = DIPXLayout.calculate(427, 240, Double.NaN);
+        check(compact.panelWidth() < DIPXLayout.calculate(427, 240).panelWidth(),
+                "Compact UI scale did not reduce the panel width");
+        check(expanded.panelWidth() > DIPXLayout.calculate(854, 480).panelWidth(),
+                "Expanded UI scale did not increase the panel width");
+        check(invalidScale.equals(DIPXLayout.calculate(427, 240)),
+                "Non-finite UI scale should fall back to 1.0");
+        check(compact.panelX() >= 0 && compact.panelY() >= 0
+                        && compact.panelX() + compact.panelWidth() <= 427
+                        && compact.panelY() + compact.panelHeight() <= 240,
+                "Scaled compact layout escaped the screen bounds");
+
         System.out.println("DIPX regression checks passed: 20 modules, pearl/shield/Mace landing/Mace/Spear/Web Escape and movement telemetry, idempotent registry, "
                 + "enabled counter, immutable snapshot, and responsive layouts.");
     }

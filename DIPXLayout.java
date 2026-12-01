@@ -23,22 +23,28 @@ public record DIPXLayout(
         int categorySlots
 ) {
     public static DIPXLayout calculate(int screenWidth, int screenHeight) {
+        return calculate(screenWidth, screenHeight, 1.0);
+    }
+
+    public static DIPXLayout calculate(int screenWidth, int screenHeight, double requestedScale) {
         int safeWidth = Math.max(1, screenWidth);
         int safeHeight = Math.max(1, screenHeight);
+        double scale = Double.isFinite(requestedScale)
+                ? Math.max(0.85, Math.min(1.15, requestedScale)) : 1.0;
 
-        int panelWidth = Math.max(1, Math.min(470, safeWidth - 12));
-        int panelHeight = Math.max(1, Math.min(292, safeHeight - 12));
+        int panelWidth = Math.max(1, Math.min((int) Math.round(470 * scale), safeWidth - 12));
+        int panelHeight = Math.max(1, Math.min((int) Math.round(292 * scale), safeHeight - 12));
         int panelX = (safeWidth - panelWidth) / 2;
         int panelY = (safeHeight - panelHeight) / 2;
 
-        int sidebarWidth = Math.max(1, Math.min(116, panelWidth / 3));
+        int sidebarWidth = Math.max(1, Math.min(132, panelWidth / 3));
         int contentX = Math.min(panelWidth, sidebarWidth + 14);
         int contentWidth = Math.max(0, panelWidth - contentX - 10);
         int columns = contentWidth >= 150 ? 2 : 1;
         int cardGap = 6;
         int cardWidth = Math.max(1, (contentWidth - cardGap * (columns - 1)) / columns);
 
-        int contentTop = Math.min(68, Math.max(44, panelHeight / 4));
+        int contentTop = Math.min(96, Math.max(88, panelHeight / 3 + 12));
         int footerHeight = Math.min(24, Math.max(16, panelHeight / 7));
         int availableHeight = Math.max(0, panelHeight - contentTop - footerHeight - 8);
         int cardHeight = Math.max(1, Math.min(46, availableHeight));
