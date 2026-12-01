@@ -44,8 +44,10 @@ public record DIPXLayout(
         int cardGap = 6;
         int cardWidth = Math.max(1, (contentWidth - cardGap * (columns - 1)) / columns);
 
-        int contentTop = Math.min(96, Math.max(88, panelHeight / 3 + 12));
         int footerHeight = Math.min(24, Math.max(16, panelHeight / 7));
+        int desiredContentTop = Math.min(96, Math.max(88, panelHeight / 3 + 12));
+        int contentTop = Math.min(desiredContentTop,
+                Math.max(1, panelHeight - footerHeight - 9));
         int availableHeight = Math.max(0, panelHeight - contentTop - footerHeight - 8);
         int cardHeight = Math.max(1, Math.min(46, availableHeight));
         int rowGap = 7;
