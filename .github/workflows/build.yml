@@ -170,6 +170,13 @@ jobs:
           grep -q "DIPX smoke search results" DIPXScreen.java
           grep -q "DIPX smoke style page rendered" DIPXScreen.java
           grep -q "DIPX smoke theme changed" DIPXScreen.java
+          grep -q "ModuleConfigStore.loadProfile" DIPXScreen.java
+          grep -q "ModuleConfigStore.saveProfile" DIPXScreen.java
+          grep -q "DIPX smoke configs page rendered" DIPXScreen.java
+          grep -q "DIPX smoke profile loaded" DIPXScreen.java
+          grep -q "DIPX smoke profile saved" DIPXScreen.java
+          grep -q "mace-pvp" ModuleConfigStore.java
+          grep -q "spear-pvp" ModuleConfigStore.java
           grep -q "else if (guiPressed)" DIPXClient.java
           grep -q "DIPXClient.closeGui()" DIPXScreen.java
           test "$(grep -c 'add(pending,' ModuleRegistry.java)" -eq 20

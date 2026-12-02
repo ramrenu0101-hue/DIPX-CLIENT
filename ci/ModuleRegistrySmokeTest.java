@@ -408,6 +408,89 @@ public final class ModuleRegistrySmokeTest {
                     "Enabled module states were not restored");
             check(ModuleRegistry.enabledCount() == 4, "Restored enabled count is incorrect");
 
+            check(ModuleConfigStore.profileIds().equals(List.of(
+                            "all-rounder", "mace-pvp", "spear-pvp", "movement", "minimal-hud")),
+                    "Quick profile list or ordering changed unexpectedly");
+
+            for (DIPXModule module : modules) module.setEnabled(false);
+            boolean maceWasSaved = ModuleConfigStore.loadProfile(configDirectory, "mace-pvp", modules);
+            check(!maceWasSaved && ModuleRegistry.enabledCount() == 10,
+                    "Built-in Mace PvP profile should apply ten real helpers");
+            check(modules.stream().filter(module -> module.name().equals("Mace Smash HUD"))
+                            .findFirst().orElseThrow().enabled()
+                            && modules.stream().filter(module -> module.name().equals("Mace Landing HUD"))
+                            .findFirst().orElseThrow().enabled()
+                            && !modules.stream().filter(module -> module.name().equals("Spear Charge HUD"))
+                            .findFirst().orElseThrow().enabled(),
+                    "Mace profile enabled the wrong combat helpers");
+
+            ModuleConfigStore.saveProfile(configDirectory, "mace-pvp", modules);
+            java.nio.file.Path profileFile = configDirectory.resolve(
+                    ModuleConfigStore.PROFILE_DIRECTORY).resolve("mace-pvp.properties");
+            check(java.nio.file.Files.isRegularFile(profileFile),
+                    "Named Mace profile was not written");
+            for (DIPXModule module : modules) module.setEnabled(false);
+            check(ModuleConfigStore.loadProfile(configDirectory, "mace-pvp", modules),
+                    "Saved Mace profile was not recognized on reload");
+            check(ModuleRegistry.enabledCount() == 10,
+                    "Saved Mace profile did not restore all module states");
+
+            for (DIPXModule module : modules) module.setEnabled(false);
+            check(!ModuleConfigStore.loadProfile(configDirectory, "spear-pvp", modules)
+                            && ModuleRegistry.enabledCount() == 10,
+                    "Built-in Spear PvP profile should enable ten helpers");
+            check(modules.stream().filter(module -> module.name().equals("Spear Charge HUD"))
+                            .findFirst().orElseThrow().enabled()
+                            && !modules.stream().filter(module -> module.name().equals("Mace Smash HUD"))
+                            .findFirst().orElseThrow().enabled(),
+                    "Spear profile enabled the wrong combat helpers");
+
+            for (DIPXModule module : modules) module.setEnabled(false);
+            check(!ModuleConfigStore.loadProfile(configDirectory, "movement", modules)
+                            && ModuleRegistry.enabledCount() == 4,
+                    "Movement profile should enable four movement/player helpers");
+            for (DIPXModule module : modules) module.setEnabled(false);
+            check(!ModuleConfigStore.loadProfile(configDirectory, "minimal-hud", modules)
+                            && ModuleRegistry.enabledCount() == 3,
+                    "Minimal HUD profile should enable three essentials");
+            for (DIPXModule module : modules) module.setEnabled(false);
+            check(!ModuleConfigStore.loadProfile(configDirectory, "all-rounder", modules)
+                            && ModuleRegistry.enabledCount() == 20,
+                    "All-Rounder profile should enable every implemented module");
+
+            boolean unsafeProfileRejected = false;
+            try {
+                ModuleConfigStore.loadProfile(configDirectory, "../escape", modules);
+            } catch (IllegalArgumentException expected) {
+                unsafeProfileRejected = true;
+            }
+            check(unsafeProfileRejected, "Profile IDs must not allow path traversal");
+
+            java.nio.file.Files.createDirectories(profileFile.getParent());
+            java.util.Properties malformedProfile = new java.util.Properties();
+            malformedProfile.setProperty("module.FullBright", "true");
+            malformedProfile.setProperty("module.Toggle Sprint", "not-a-boolean");
+            try (java.io.OutputStream output = java.nio.file.Files.newOutputStream(profileFile)) {
+                malformedProfile.store(output, "malformed profile regression");
+            }
+            for (DIPXModule module : modules) module.setEnabled(false);
+            boolean malformedProfileRejected = false;
+            try {
+                ModuleConfigStore.loadProfile(configDirectory, "mace-pvp", modules);
+            } catch (java.io.IOException expected) {
+                malformedProfileRejected = true;
+            }
+            check(malformedProfileRejected && ModuleRegistry.enabledCount() == 0
+                            && !fullBright.enabled(),
+                    "Malformed profile must be rejected before changing any module");
+
+            // Restore the independent active-config test's starting state.
+            for (DIPXModule module : modules) module.setEnabled(false);
+            fullBright.setEnabled(true);
+            spearAssist.setEnabled(true);
+            maceLanding.setEnabled(true);
+            webEscape.setEnabled(true);
+
             java.util.Properties malformed = new java.util.Properties();
             malformed.setProperty("module.FullBright", "not-a-boolean");
             malformed.setProperty("module.Toggle Sprint", "true");

@@ -3,6 +3,7 @@ package com.dipx.client.gui;
 import com.dipx.client.DIPXClient;
 import com.dipx.client.module.DIPXModule;
 import com.dipx.client.module.ModuleCategory;
+import com.dipx.client.module.ModuleConfigStore;
 import com.dipx.client.module.ModuleRegistry;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.Click;
@@ -36,19 +37,32 @@ public final class DIPXScreen extends Screen {
     private static boolean smokeControlsLogged;
     private static boolean smokeSearchLogged;
     private static boolean smokeStyleLogged;
+    private static boolean smokeConfigsLogged;
     private static boolean smokeCardTextLogged;
     private static boolean uiSettingsLoaded;
     private static final int THEME_COUNT = DIPXThemePalette.COUNT;
     private static int themeIndex;
     private static double uiScale = 1.0;
 
-    private enum Page { MODULES, STYLE }
+    private enum Page { MODULES, STYLE, CONFIGS }
+
+    private static final String[] PROFILE_IDS = {
+            "all-rounder", "mace-pvp", "spear-pvp", "movement", "minimal-hud"
+    };
+    private static final String[] PROFILE_NAMES = {
+            "ALL-ROUNDER", "MACE PVP", "SPEAR PVP", "MOVEMENT", "MINIMAL HUD"
+    };
+    private static final String[] PROFILE_DESCRIPTIONS = {
+            "Every implemented helper", "Mace timing and status", "Spear timing and reach",
+            "Sprint and movement tools", "Core essentials only"
+    };
 
     private ModuleCategory selected = ModuleCategory.COMBAT;
     private Page page = Page.MODULES;
     private TextFieldWidget searchField;
     private int modulePage;
     private int categoryPage;
+    private int configPage;
 
     public DIPXScreen() {
         super(Text.literal("DIPX CLIENT"));
@@ -73,11 +87,14 @@ public final class DIPXScreen extends Screen {
         return textRenderer.trimToWidth(value, maxWidth - suffixWidth) + suffix;
     }
 
-    private static Path uiSettingsPath() {
+    private static Path configDirectory() {
         String override = System.getProperty("dipx.smoke.configDir");
-        Path directory = override == null || override.isBlank()
+        return override == null || override.isBlank()
                 ? FabricLoader.getInstance().getConfigDir() : Path.of(override);
-        return directory.resolve("dipx-ui.properties");
+    }
+
+    private static Path uiSettingsPath() {
+        return configDirectory().resolve("dipx-ui.properties");
     }
 
     private static void loadUiSettings() {
@@ -120,9 +137,9 @@ public final class DIPXScreen extends Screen {
         super.init();
         loadUiSettings();
         DIPXLayout layout = DIPXLayout.calculate(width, height, uiScale);
-        int searchWidth = Math.max(1, layout.contentWidth() - 136);
+        int searchWidth = Math.max(1, layout.contentWidth() - 186);
         searchField = addDrawableChild(new TextFieldWidget(
-                textRenderer, layout.panelX() + layout.contentX() + 130,
+                textRenderer, layout.panelX() + layout.contentX() + 180,
                 layout.panelY() + 45, searchWidth, 18, Text.literal("Search modules")));
         searchField.setPlaceholder(Text.literal("Search modules..."));
         searchField.setMaxLength(32);
@@ -215,6 +232,134 @@ public final class DIPXScreen extends Screen {
         }
     }
 
+    private static int configColumns(DIPXLayout layout) {
+        return layout.panelWidth() - 24 >= 220 ? 2 : 1;
+    }
+
+    private static int configCardHeight(int columns) {
+        return columns == 2 ? 40 : 30;
+    }
+
+    private static int configRows(DIPXLayout layout) {
+        int columns = configColumns(layout);
+        int available = layout.panelHeight() - layout.contentTop()
+                - layout.footerHeight() - 12;
+        int maxRows = columns == 2 ? 2 : 3;
+        return Math.max(0, Math.min(maxRows,
+                (available + 6) / (configCardHeight(columns) + 6)));
+    }
+
+    private static int configSlots(DIPXLayout layout) {
+        return configColumns(layout) * Math.max(1, configRows(layout));
+    }
+
+    private void drawConfigsPage(DrawContext context, DIPXLayout layout,
+                                 int x, int y, int w, int footerY, DIPXThemePalette palette) {
+        int contentX = x + 12;
+        int contentWidth = Math.max(1, w - 24);
+        int columns = configColumns(layout);
+        int rows = configRows(layout);
+        int slots = configSlots(layout);
+        int pages = pageCount(PROFILE_IDS.length, slots);
+        configPage = Math.max(0, Math.min(configPage, pages - 1));
+
+        context.fill(x + 8, y + 69, x + w - 8, footerY - 4, palette.surface());
+        context.drawText(textRenderer, "CONFIG PROFILES", contentX, y + 73,
+                0xFFE9D8FF, false);
+        context.drawText(textRenderer, "LOAD / SAVE",
+                x + w - 74, y + 73, 0xFF91889F, false);
+
+        if (rows == 0) {
+            context.drawText(textRenderer, "WINDOW TOO SHORT FOR CONFIG CARDS",
+                    contentX + 6, y + layout.contentTop() + 8, 0xFFB9B2C6, false);
+        } else {
+            int gap = 6;
+            int cardHeight = configCardHeight(columns);
+            int cardWidth = Math.max(1, (contentWidth - gap * (columns - 1)) / columns);
+            int cardTop = y + layout.contentTop();
+            int buttonWidth = Math.min(28, Math.max(22, (cardWidth - 12) / 2));
+            int buttonGap = 4;
+            int first = configPage * slots;
+            int end = Math.min(PROFILE_IDS.length, first + slots);
+
+            for (int index = first; index < end; index++) {
+                int local = index - first;
+                int column = local % columns;
+                int row = local / columns;
+                int bx = contentX + column * (cardWidth + gap);
+                int by = cardTop + row * (cardHeight + gap);
+                int loadX = bx + cardWidth - (buttonWidth * 2 + buttonGap + 5);
+                int saveX = loadX + buttonWidth + buttonGap;
+                int buttonY = by + cardHeight - 14;
+                boolean hovered = false;
+                context.fill(bx, by, bx + cardWidth, by + cardHeight,
+                        hovered ? palette.hover() : palette.card());
+                context.fill(bx, by, bx + 2, by + cardHeight, palette.accent());
+
+                int titleWidth = Math.max(1, loadX - bx - 10);
+                context.drawText(textRenderer,
+                        trimWithEllipsis(PROFILE_NAMES[index], titleWidth),
+                        bx + 7, by + 5, 0xFFF3EDFA, false);
+                if (columns == 2) {
+                    context.drawText(textRenderer,
+                            trimWithEllipsis(PROFILE_DESCRIPTIONS[index], titleWidth),
+                            bx + 7, by + 18, palette.mutedText(), false);
+                }
+
+                context.fill(loadX, buttonY, loadX + buttonWidth, buttonY + 11,
+                        blend(palette.accent(), palette.surface(), 0.42));
+                context.fill(saveX, buttonY, saveX + buttonWidth, buttonY + 11,
+                        blend(palette.surface(), palette.card(), 0.58));
+                context.drawText(textRenderer, "LOAD", loadX + 2, buttonY + 2,
+                        0xFFFFFFFF, false);
+                context.drawText(textRenderer, "SAVE", saveX + 2, buttonY + 2,
+                        0xFFD4CADD, false);
+
+                if (Boolean.getBoolean("dipx.smoke.gui")
+                        && !smokeConfigsLogged && PROFILE_IDS[index].equals("mace-pvp")) {
+                    LOGGER.info("DIPX smoke config card id=mace-pvp loadCenterX={} saveCenterX={} buttonCenterY={} width={} height={}",
+                            loadX + buttonWidth / 2, saveX + buttonWidth / 2,
+                            buttonY + 5, cardWidth, cardHeight);
+                }
+            }
+        }
+
+        context.drawText(textRenderer,
+                "PROFILE PAGE " + (configPage + 1) + "/" + pages + "  •  LOAD OR SAVE",
+                contentX, footerY + 5, 0xFF9E95AA, false);
+        if (Boolean.getBoolean("dipx.smoke.gui") && !smokeConfigsLogged) {
+            smokeConfigsLogged = true;
+            LOGGER.info("DIPX smoke configs page rendered profiles={} columns={} rows={} page={} slots={}",
+                    PROFILE_IDS.length, columns, rows, configPage + 1, slots);
+        }
+    }
+
+    private void loadProfile(String profileId) {
+        try {
+            boolean saved = ModuleConfigStore.loadProfile(
+                    configDirectory(), profileId, ModuleRegistry.all());
+            ModuleConfigStore.save(configDirectory(), ModuleRegistry.all());
+            if (Boolean.getBoolean("dipx.smoke.gui")) {
+                LOGGER.info("DIPX smoke profile loaded id={} saved={} enabledCount={}",
+                        profileId, saved, ModuleRegistry.enabledCount());
+            }
+        } catch (IOException | IllegalArgumentException error) {
+            LOGGER.warn("Could not load DIPX profile {}", profileId, error);
+        }
+    }
+
+    private void saveProfile(String profileId) {
+        try {
+            ModuleConfigStore.saveProfile(configDirectory(), profileId, ModuleRegistry.all());
+            if (Boolean.getBoolean("dipx.smoke.gui")) {
+                LOGGER.info("DIPX smoke profile saved id={} enabledCount={}",
+                        profileId, ModuleRegistry.enabledCount());
+            }
+        } catch (IOException | IllegalArgumentException error) {
+            LOGGER.warn("Could not save DIPX profile {}", profileId, error);
+        }
+    }
+
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         try {
@@ -240,10 +385,11 @@ public final class DIPXScreen extends Screen {
             int contentX = x + layout.contentX();
             int tabY = y + 46;
             int styleTabX = contentX + 64;
+            int configTabX = contentX + 122;
             if (searchField != null) {
-                searchField.setX(contentX + 130);
+                searchField.setX(contentX + 180);
                 searchField.setY(tabY - 1);
-                searchField.setWidth(Math.max(1, layout.contentWidth() - 136));
+                searchField.setWidth(Math.max(1, layout.contentWidth() - 186));
                 searchField.setVisible(page == Page.MODULES && searchField.getWidth() >= 70);
             }
 
@@ -266,10 +412,12 @@ public final class DIPXScreen extends Screen {
                     page == Page.MODULES, palette);
             drawTab(ctx, textRenderer, styleTabX, tabY, 54, 17, "STYLE",
                     page == Page.STYLE, palette);
+            drawTab(ctx, textRenderer, configTabX, tabY, 50, 17, "CONFIGS",
+                    page == Page.CONFIGS, palette);
             if (Boolean.getBoolean("dipx.smoke.gui") && !smokeControlsLogged) {
                 smokeControlsLogged = true;
-                LOGGER.info("DIPX smoke tabs modules={} style={} y={} width=58 height=17",
-                        contentX, styleTabX, tabY);
+                LOGGER.info("DIPX smoke tabs modules={} style={} configs={} y={} width=58 height=17",
+                        contentX, styleTabX, configTabX, tabY);
                 if (searchField != null) {
                     LOGGER.info("DIPX smoke search field x={} y={} width={} height={}",
                             searchField.getX(), searchField.getY(),
@@ -281,6 +429,11 @@ public final class DIPXScreen extends Screen {
                 drawStylePage(ctx, layout, mouseX, mouseY, x, y, w, h, footerY, palette);
                 ctx.drawText(textRenderer, "ACTIVE THEME " + (themeIndex + 1) + "/" + THEME_COUNT,
                         contentX, footerY + 5, 0xFF9E95AA, false);
+                super.render(ctx, mouseX, mouseY, delta);
+                return;
+            }
+            if (page == Page.CONFIGS) {
+                drawConfigsPage(ctx, layout, x, y, w, footerY, palette);
                 super.render(ctx, mouseX, mouseY, delta);
                 return;
             }
@@ -427,11 +580,15 @@ public final class DIPXScreen extends Screen {
         int contentX = x + layout.contentX();
         int tabY = y + 46;
         int styleTabX = contentX + 64;
+        int configTabX = contentX + 122;
 
         if (click.x() >= contentX && click.x() <= contentX + 58
                 && click.y() >= tabY && click.y() <= tabY + 17) {
             page = Page.MODULES;
-            if (searchField != null) searchField.setVisible(true);
+            if (searchField != null) {
+                searchField.setVisible(searchField.getWidth() >= 70);
+                searchField.setFocused(false);
+            }
             if (Boolean.getBoolean("dipx.smoke.gui")) LOGGER.info("DIPX smoke modules tab selected");
             return true;
         }
@@ -443,6 +600,17 @@ public final class DIPXScreen extends Screen {
                 searchField.setFocused(false);
             }
             if (Boolean.getBoolean("dipx.smoke.gui")) LOGGER.info("DIPX smoke style tab selected");
+            return true;
+        }
+        if (click.x() >= configTabX && click.x() <= configTabX + 50
+                && click.y() >= tabY && click.y() <= tabY + 17) {
+            page = Page.CONFIGS;
+            configPage = 0;
+            if (searchField != null) {
+                searchField.setVisible(false);
+                searchField.setFocused(false);
+            }
+            if (Boolean.getBoolean("dipx.smoke.gui")) LOGGER.info("DIPX smoke configs tab selected");
             return true;
         }
 
@@ -483,6 +651,52 @@ public final class DIPXScreen extends Screen {
                 double ratio = (click.x() - sliderX) / (double) sliderWidth;
                 uiScale = 0.85 + Math.max(0.0, Math.min(1.0, ratio)) * 0.30;
                 saveUiSettings();
+                return true;
+            }
+            return super.mouseClicked(click, doubled);
+        }
+        if (page == Page.CONFIGS) {
+            int columns = configColumns(layout);
+            int rows = configRows(layout);
+            int slots = configSlots(layout);
+            int pages = pageCount(PROFILE_IDS.length, slots);
+            configPage = Math.max(0, Math.min(configPage, pages - 1));
+            int contentWidth = Math.max(1, layout.panelWidth() - 24);
+            int gap = 6;
+            int cardHeight = configCardHeight(columns);
+            int cardWidth = Math.max(1, (contentWidth - gap * (columns - 1)) / columns);
+            int buttonWidth = Math.min(28, Math.max(22, (cardWidth - 12) / 2));
+            int buttonGap = 4;
+            int cardTop = y + layout.contentTop();
+            int first = configPage * slots;
+            int end = Math.min(PROFILE_IDS.length, first + slots);
+
+            for (int index = first; index < end; index++) {
+                int local = index - first;
+                int column = local % columns;
+                int row = local / columns;
+                int bx = x + 12 + column * (cardWidth + gap);
+                int by = cardTop + row * (cardHeight + gap);
+                int loadX = bx + cardWidth - (buttonWidth * 2 + buttonGap + 5);
+                int saveX = loadX + buttonWidth + buttonGap;
+                int buttonY = by + cardHeight - 14;
+                if (click.x() >= loadX && click.x() <= loadX + buttonWidth
+                        && click.y() >= buttonY && click.y() <= buttonY + 11) {
+                    loadProfile(PROFILE_IDS[index]);
+                    return true;
+                }
+                if (click.x() >= saveX && click.x() <= saveX + buttonWidth
+                        && click.y() >= buttonY && click.y() <= buttonY + 11) {
+                    saveProfile(PROFILE_IDS[index]);
+                    return true;
+                }
+            }
+
+            int footerYConfig = y + h - layout.footerHeight();
+            if (rows > 0 && pages > 1 && click.x() >= x + 8
+                    && click.x() <= x + w - 8 && click.y() >= footerYConfig
+                    && click.y() <= y + h) {
+                configPage = (configPage + 1) % pages;
                 return true;
             }
             return super.mouseClicked(click, doubled);

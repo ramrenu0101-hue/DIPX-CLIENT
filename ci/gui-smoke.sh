@@ -243,13 +243,13 @@ echo "Global search found Spear modules across categories and cleared the result
   | tee -a gui-smoke/smoke-status.txt
 
 TABS_LINE="$(grep -m 1 'DIPX smoke tabs' "$LOG" || true)"
-TAB_VALUES="$(sed -nE 's/.*modules=([0-9]+) style=([0-9]+) y=([0-9]+).*/\1 \2 \3/p' <<< "$TABS_LINE")"
+TAB_VALUES="$(sed -nE 's/.*modules=([0-9]+) style=([0-9]+) configs=([0-9]+) y=([0-9]+).*/\1 \2 \3 \4/p' <<< "$TABS_LINE")"
 if [[ -z "$TAB_VALUES" ]]; then
   echo "Could not resolve the real DIPX top tabs."
   tail -n 100 "$LOG"
   exit 1
 fi
-read -r MODULE_TAB_X STYLE_TAB_X TAB_Y <<< "$TAB_VALUES"
+read -r MODULE_TAB_X STYLE_TAB_X CONFIG_TAB_X TAB_Y <<< "$TAB_VALUES"
 STYLE_CLICK_X=$(((STYLE_TAB_X + 27) * WINDOW_WIDTH / GUI_WIDTH))
 TAB_CLICK_Y=$(((TAB_Y + 8) * WINDOW_HEIGHT / GUI_HEIGHT))
 xdotool mousemove --sync --window "$WINDOW" "$STYLE_CLICK_X" "$TAB_CLICK_Y" click 1
@@ -293,13 +293,76 @@ if [[ ! -f "$SMOKE_CONFIG_DIR/dipx-ui.properties" ]] \
   cat "$SMOKE_CONFIG_DIR/dipx-ui.properties" 2>/dev/null || true
   exit 1
 fi
+CONFIG_CLICK_X=$(((CONFIG_TAB_X + 25) * WINDOW_WIDTH / GUI_WIDTH))
+xdotool mousemove --sync --window "$WINDOW" "$CONFIG_CLICK_X" "$TAB_CLICK_Y" click 1
+for attempt in $(seq 1 20); do
+  if grep -Fq "DIPX smoke configs page rendered profiles=5" "$LOG"; then break; fi
+  sleep 0.5
+done
+if ! grep -Fq "DIPX smoke configs page rendered profiles=5" "$LOG"; then
+  echo "The real DIPX Configs page did not render its five quick profiles."
+  tail -n 120 "$LOG"
+  exit 1
+fi
+PROFILE_LINE="$(grep -m 1 'DIPX smoke config card id=mace-pvp' "$LOG" || true)"
+PROFILE_VALUES="$(sed -nE 's/.*loadCenterX=([0-9]+) saveCenterX=([0-9]+) buttonCenterY=([0-9]+).*/\1 \2 \3/p' <<< "$PROFILE_LINE")"
+if [[ -z "$PROFILE_VALUES" ]]; then
+  echo "Could not resolve the real Mace profile LOAD/SAVE hitboxes."
+  tail -n 120 "$LOG"
+  exit 1
+fi
+read -r PROFILE_LOAD_X PROFILE_SAVE_X PROFILE_BUTTON_Y <<< "$PROFILE_VALUES"
+PROFILE_LOAD_CLICK_X=$((PROFILE_LOAD_X * WINDOW_WIDTH / GUI_WIDTH))
+PROFILE_SAVE_CLICK_X=$((PROFILE_SAVE_X * WINDOW_WIDTH / GUI_WIDTH))
+PROFILE_BUTTON_CLICK_Y=$((PROFILE_BUTTON_Y * WINDOW_HEIGHT / GUI_HEIGHT))
+xdotool mousemove --sync --window "$WINDOW" "$PROFILE_LOAD_CLICK_X" "$PROFILE_BUTTON_CLICK_Y" click 1
+for attempt in $(seq 1 20); do
+  if grep -Fq "DIPX smoke profile loaded id=mace-pvp saved=false enabledCount=10" "$LOG"; then break; fi
+  sleep 0.5
+done
+if ! grep -Fq "DIPX smoke profile loaded id=mace-pvp saved=false enabledCount=10" "$LOG"; then
+  echo "Loading the built-in Mace PvP profile did not enable its ten helpers."
+  tail -n 120 "$LOG"
+  exit 1
+fi
+if [[ ! -f "$CONFIG_FILE" ]] \
+    || ! grep -Fq 'module.Mace\ Smash\ HUD=true' "$CONFIG_FILE" \
+    || ! grep -Fq 'module.Spear\ Charge\ HUD=false' "$CONFIG_FILE"; then
+  echo "Applying the Mace profile did not persist the expected active module states."
+  cat "$CONFIG_FILE" 2>/dev/null || true
+  exit 1
+fi
+xdotool mousemove --sync --window "$WINDOW" "$PROFILE_SAVE_CLICK_X" "$PROFILE_BUTTON_CLICK_Y" click 1
+for attempt in $(seq 1 20); do
+  if grep -Fq "DIPX smoke profile saved id=mace-pvp enabledCount=10" "$LOG"; then break; fi
+  sleep 0.5
+done
+PROFILE_FILE="$SMOKE_CONFIG_DIR/dipx-profiles/mace-pvp.properties"
+if ! grep -Fq "DIPX smoke profile saved id=mace-pvp enabledCount=10" "$LOG" \
+    || [[ ! -f "$PROFILE_FILE" ]] \
+    || ! grep -Fq 'module.Mace\ Smash\ HUD=true' "$PROFILE_FILE"; then
+  echo "Saving the current Mace profile did not persist its module states."
+  cat "$PROFILE_FILE" 2>/dev/null || true
+  exit 1
+fi
+xdotool mousemove --sync --window "$WINDOW" "$PROFILE_LOAD_CLICK_X" "$PROFILE_BUTTON_CLICK_Y" click 1
+for attempt in $(seq 1 20); do
+  if grep -Fq "DIPX smoke profile loaded id=mace-pvp saved=true enabledCount=10" "$LOG"; then break; fi
+  sleep 0.5
+done
+if ! grep -Fq "DIPX smoke profile loaded id=mace-pvp saved=true enabledCount=10" "$LOG"; then
+  echo "The saved Mace profile did not reload from disk."
+  tail -n 120 "$LOG"
+  exit 1
+fi
+
 MODULE_CLICK_X=$(((MODULE_TAB_X + 29) * WINDOW_WIDTH / GUI_WIDTH))
 xdotool mousemove --sync --window "$WINDOW" "$MODULE_CLICK_X" "$TAB_CLICK_Y" click 1
 for attempt in $(seq 1 20); do
   if grep -Fq "DIPX smoke modules tab selected" "$LOG"; then break; fi
   sleep 0.5
 done
-echo "Real search, top-tab navigation, 40-theme palette and persisted theme selection passed." \
+echo "Real search, 40-theme selection, and Mace profile load/save/reload interactions passed." \
   | tee -a gui-smoke/smoke-status.txt
 
 sleep 2
