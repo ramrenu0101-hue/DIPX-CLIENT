@@ -254,7 +254,8 @@ public final class DIPXScreen extends Screen {
     }
 
     private void drawConfigsPage(DrawContext context, DIPXLayout layout,
-                                 int x, int y, int w, int footerY, DIPXThemePalette palette) {
+                                 int x, int y, int w, int footerY,
+                                 int mouseX, int mouseY, DIPXThemePalette palette) {
         int contentX = x + 12;
         int contentWidth = Math.max(1, w - 24);
         int columns = configColumns(layout);
@@ -291,7 +292,8 @@ public final class DIPXScreen extends Screen {
                 int loadX = bx + cardWidth - (buttonWidth * 2 + buttonGap + 5);
                 int saveX = loadX + buttonWidth + buttonGap;
                 int buttonY = by + cardHeight - 14;
-                boolean hovered = false;
+                boolean hovered = mouseX >= bx && mouseX <= bx + cardWidth
+                        && mouseY >= by && mouseY <= by + cardHeight;
                 context.fill(bx, by, bx + cardWidth, by + cardHeight,
                         hovered ? palette.hover() : palette.card());
                 context.fill(bx, by, bx + 2, by + cardHeight, palette.accent());
@@ -433,7 +435,7 @@ public final class DIPXScreen extends Screen {
                 return;
             }
             if (page == Page.CONFIGS) {
-                drawConfigsPage(ctx, layout, x, y, w, footerY, palette);
+                drawConfigsPage(ctx, layout, x, y, w, footerY, mouseX, mouseY, palette);
                 super.render(ctx, mouseX, mouseY, delta);
                 return;
             }
@@ -671,7 +673,7 @@ public final class DIPXScreen extends Screen {
             int first = configPage * slots;
             int end = Math.min(PROFILE_IDS.length, first + slots);
 
-            for (int index = first; index < end; index++) {
+            for (int index = first; rows > 0 && index < end; index++) {
                 int local = index - first;
                 int column = local % columns;
                 int row = local / columns;
@@ -694,7 +696,7 @@ public final class DIPXScreen extends Screen {
 
             int footerYConfig = y + h - layout.footerHeight();
             if (rows > 0 && pages > 1 && click.x() >= x + 8
-                    && click.x() <= x + w - 8 && click.y() >= footerYConfig
+                    && click.x() <= x + layout.panelWidth() - 8 && click.y() >= footerYConfig
                     && click.y() <= y + h) {
                 configPage = (configPage + 1) % pages;
                 return true;
