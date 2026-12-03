@@ -32,9 +32,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -190,12 +190,12 @@ jobs:
       - name: Launch Minecraft, capture the real DIPX GUI, and test Pearl trajectories in a world
         run: timeout --signal=TERM --kill-after=5s 420s xvfb-run -a -s "-screen 0 1280x720x24 +extension GLX" bash ci/gui-smoke.sh
       - name: Upload JAR
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: DIPX-Client-JAR
           path: dist/*.jar
       - name: Upload source and diagnostic artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: DIPX-Source-Diagnostic
           path: |
@@ -203,7 +203,7 @@ jobs:
             dist/DIPX-Client-source-ready.zip
       - name: Upload GUI smoke evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: DIPX-GUI-Smoke
           path: gui-smoke/
