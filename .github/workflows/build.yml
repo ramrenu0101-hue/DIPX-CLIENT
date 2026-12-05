@@ -11,6 +11,7 @@ on:
     paths:
       - 'DIPXClient.java'
       - 'DIPXScreen.java'
+      - 'DIPXThemePalette.java'
       - 'DIPXLayout.java'
       - 'ModuleRegistry.java'
       - 'ModuleCategory.java'
@@ -39,7 +40,7 @@ jobs:
           distribution: temurin
           java-version: '21'
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '9.2.0'
       - name: Extract and overlay maintained sources
