@@ -13,6 +13,7 @@ on:
       - 'DIPXScreen.java'
       - 'DIPXThemePalette.java'
       - 'DIPXLayout.java'
+      - 'HudLayoutStore.java'
       - 'ModuleRegistry.java'
       - 'ModuleCategory.java'
       - 'ModuleConfigStore.java'
@@ -61,6 +62,7 @@ jobs:
           cp DIPXClient.java "$SOURCE_ROOT/DIPXClient.java"
           cp DIPXScreen.java "$SOURCE_ROOT/gui/DIPXScreen.java"
           cp DIPXLayout.java "$SOURCE_ROOT/gui/DIPXLayout.java"
+          cp HudLayoutStore.java "$SOURCE_ROOT/gui/HudLayoutStore.java"
           cp DIPXThemePalette.java "$SOURCE_ROOT/gui/DIPXThemePalette.java"
           cp ModuleRegistry.java "$SOURCE_ROOT/module/ModuleRegistry.java"
           cp ModuleCategory.java "$SOURCE_ROOT/module/ModuleCategory.java"
@@ -96,9 +98,12 @@ jobs:
             "$DIPX_PROJECT/src/client/java/com/dipx/client/module/WebEscapeTelemetry.java" \
             "$DIPX_PROJECT/src/client/java/com/dipx/client/module/SpearChargeTelemetry.java" \
             "$DIPX_PROJECT/src/client/java/com/dipx/client/gui/DIPXLayout.java" \
+            "$DIPX_PROJECT/src/client/java/com/dipx/client/gui/HudLayoutStore.java" \
             "$DIPX_PROJECT/src/client/java/com/dipx/client/gui/DIPXThemePalette.java" \
             ci/ModuleRegistrySmokeTest.java
           java -cp /tmp/dipx-regression com.dipx.client.ci.ModuleRegistrySmokeTest
+          javac -cp /tmp/dipx-regression -d /tmp/dipx-regression ci/HudLayoutStoreSmokeTest.java
+          java -cp /tmp/dipx-regression com.dipx.client.ci.HudLayoutStoreSmokeTest
       - name: Build Fabric client
         run: |
           set -euo pipefail
@@ -121,6 +126,7 @@ jobs:
           jar tf "$JAR" | grep -q com/dipx/client/DIPXClient.class
           jar tf "$JAR" | grep -q com/dipx/client/gui/DIPXScreen.class
           jar tf "$JAR" | grep -q com/dipx/client/gui/DIPXLayout.class
+          jar tf "$JAR" | grep -q com/dipx/client/gui/HudLayoutStore.class
           jar tf "$JAR" | grep -q com/dipx/client/gui/DIPXThemePalette.class
           jar tf "$JAR" | grep -q com/dipx/client/module/ModuleRegistry.class
           jar tf "$JAR" | grep -q com/dipx/client/module/ModuleConfigStore.class
