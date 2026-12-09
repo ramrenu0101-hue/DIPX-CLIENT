@@ -243,13 +243,13 @@ echo "Global search found Spear modules across categories and cleared the result
   | tee -a gui-smoke/smoke-status.txt
 
 TABS_LINE="$(grep -m 1 'DIPX smoke tabs' "$LOG" || true)"
-TAB_VALUES="$(sed -nE 's/.*modules=([0-9]+) style=([0-9]+) configs=([0-9]+) hud=([0-9]+) y=([0-9]+).*/\1 \2 \3 \4 \5/p' <<< "$TABS_LINE")"
+TAB_VALUES="$(sed -nE 's/.*modules=([0-9]+) style=([0-9]+) configs=([0-9]+) y=([0-9]+).*/\1 \2 \3 \4/p' <<< "$TABS_LINE")"
 if [[ -z "$TAB_VALUES" ]]; then
   echo "Could not resolve the real DIPX top tabs."
   tail -n 100 "$LOG"
   exit 1
 fi
-read -r MODULE_TAB_X STYLE_TAB_X CONFIG_TAB_X HUD_TAB_X TAB_Y <<< "$TAB_VALUES"
+read -r MODULE_TAB_X STYLE_TAB_X CONFIG_TAB_X TAB_Y <<< "$TAB_VALUES"
 STYLE_CLICK_X=$(((STYLE_TAB_X + 27) * WINDOW_WIDTH / GUI_WIDTH))
 TAB_CLICK_Y=$(((TAB_Y + 8) * WINDOW_HEIGHT / GUI_HEIGHT))
 xdotool mousemove --sync --window "$WINDOW" "$STYLE_CLICK_X" "$TAB_CLICK_Y" click 1
@@ -293,6 +293,81 @@ if [[ ! -f "$SMOKE_CONFIG_DIR/dipx-ui.properties" ]] \
   cat "$SMOKE_CONFIG_DIR/dipx-ui.properties" 2>/dev/null || true
   exit 1
 fi
+PANEL_WIDTH=$((GUI_WIDTH < 482 ? GUI_WIDTH - 12 : 470))
+PANEL_HEIGHT=$((GUI_HEIGHT < 304 ? GUI_HEIGHT - 12 : 292))
+PANEL_X=$(((GUI_WIDTH - PANEL_WIDTH) / 2))
+PANEL_Y=$(((GUI_HEIGHT - PANEL_HEIGHT) / 2))
+HUD_STYLE_X=$(((PANEL_X + PANEL_WIDTH - 44) * WINDOW_WIDTH / GUI_WIDTH))
+HUD_STYLE_Y=$(((PANEL_Y + 77) * WINDOW_HEIGHT / GUI_HEIGHT))
+xdotool mousemove --sync --window "$WINDOW" "$HUD_STYLE_X" "$HUD_STYLE_Y" click 1
+for attempt in $(seq 1 20); do
+  if grep -Fq "DIPX smoke HUD editor rendered" "$LOG"; then break; fi
+  sleep 0.5
+done
+if ! grep -Fq "DIPX smoke HUD editor rendered" "$LOG"; then
+  echo "The HUD editor page did not render."
+  tail -n 120 "$LOG"
+  exit 1
+fi
+HUD_LINE="$(grep -m 1 'DIPX smoke HUD editor rendered' "$LOG" || true)"
+HUD_VALUES="$(sed -nE 's/.*x=([0-9]+) y=([0-9]+) width=([0-9]+) height=([0-9]+).*/\1 \2 \3 \4/p' <<< "$HUD_LINE")"
+if [[ -z "$HUD_VALUES" ]]; then echo "Could not resolve the HUD preview bounds."; exit 1; fi
+read -r HUD_X HUD_Y HUD_WIDTH HUD_HEIGHT <<< "$HUD_VALUES"
+HUD_START_X=$(((HUD_X + HUD_WIDTH / 2) * WINDOW_WIDTH / GUI_WIDTH))
+HUD_START_Y=$(((HUD_Y + 20) * WINDOW_HEIGHT / GUI_HEIGHT))
+HUD_END_X=$((HUD_START_X + 28 * WINDOW_WIDTH / GUI_WIDTH))
+HUD_END_Y=$((HUD_START_Y + 18 * WINDOW_HEIGHT / GUI_HEIGHT))
+xdotool mousemove --sync --window "$WINDOW" "$HUD_START_X" "$HUD_START_Y" mousedown 1
+xdotool mousemove --sync --window "$WINDOW" "$HUD_END_X" "$HUD_END_Y"
+xdotool mouseup 1
+for attempt in $(seq 1 20); do
+  if grep -Fq "DIPX smoke HUD drag completed saved=true" "$LOG"; then break; fi
+  sleep 0.5
+done
+HUD_FILE="$SMOKE_CONFIG_DIR/dipx-hud-layout.properties"
+if ! grep -Fq "DIPX smoke HUD drag completed saved=true" "$LOG" \
+    || [[ ! -f "$HUD_FILE" ]] || ! grep -Fq "element.main=" "$HUD_FILE"; then
+  echo "HUD drag did not persist normalized geometry."
+  cat "$HUD_FILE" 2>/dev/null || true
+  tail -n 120 "$LOG"
+  exit 1
+fi
+HUD_FOOTER_HEIGHT=$((PANEL_HEIGHT / 7))
+if (( HUD_FOOTER_HEIGHT < 16 )); then HUD_FOOTER_HEIGHT=16; fi
+if (( HUD_FOOTER_HEIGHT > 24 )); then HUD_FOOTER_HEIGHT=24; fi
+HUD_BUTTON_Y=$((PANEL_Y + PANEL_HEIGHT - HUD_FOOTER_HEIGHT - 16))
+HUD_PLUS_X=$(((PANEL_X + 55) * WINDOW_WIDTH / GUI_WIDTH))
+HUD_BUTTON_CLICK_Y=$((HUD_BUTTON_Y * WINDOW_HEIGHT / GUI_HEIGHT))
+xdotool mousemove --sync --window "$WINDOW" "$HUD_PLUS_X" "$HUD_BUTTON_CLICK_Y" click 1
+for attempt in $(seq 1 20); do
+  if grep -Fq "DIPX smoke HUD scale changed direction=up" "$LOG"; then break; fi
+  sleep 0.5
+done
+if ! grep -Fq "DIPX smoke HUD scale changed direction=up" "$LOG"; then
+  echo "HUD scale increase control did not respond."
+  tail -n 100 "$LOG"
+  exit 1
+fi
+HUD_STATE="$(grep -F 'element.main=' "$HUD_FILE" | tail -n 1)"
+if [[ "$HUD_STATE" != *",1.05" ]]; then
+  echo "HUD scale increase was not persisted: $HUD_STATE"
+  exit 1
+fi
+HUD_RESET_X=$(((PANEL_X + 96) * WINDOW_WIDTH / GUI_WIDTH))
+xdotool mousemove --sync --window "$WINDOW" "$HUD_RESET_X" "$HUD_BUTTON_CLICK_Y" click 1
+for attempt in $(seq 1 20); do
+  if grep -Fq "DIPX smoke HUD layout reset" "$LOG"; then break; fi
+  sleep 0.5
+done
+HUD_STATE="$(grep -F 'element.main=' "$HUD_FILE" | tail -n 1)"
+if ! grep -Fq "DIPX smoke HUD layout reset" "$LOG" || [[ "$HUD_STATE" != *"0.02,0.02,1.0"* ]]; then
+  echo "HUD reset did not restore and persist the default anchor/scale: $HUD_STATE"
+  exit 1
+fi
+# Replace the earlier main-page capture with one genuine capture of the completed
+# HUD editor screen after drag, resize, and reset interactions.
+import -window "$WINDOW" gui-smoke/DIPX-GUI.png
+echo "Captured the genuine DIPX HUD editor after drag/resize/reset." | tee -a gui-smoke/smoke-status.txt
 CONFIG_CLICK_X=$(((CONFIG_TAB_X + 25) * WINDOW_WIDTH / GUI_WIDTH))
 xdotool mousemove --sync --window "$WINDOW" "$CONFIG_CLICK_X" "$TAB_CLICK_Y" click 1
 for attempt in $(seq 1 20); do
@@ -356,75 +431,6 @@ if ! grep -Fq "DIPX smoke profile loaded id=mace-pvp saved=true enabledCount=10"
   exit 1
 fi
 
-HUD_CLICK_X=$((HUD_TAB_X * WINDOW_WIDTH / GUI_WIDTH))
-xdotool mousemove --sync --window "$WINDOW" "$HUD_CLICK_X" "$TAB_CLICK_Y" click 1
-for attempt in $(seq 1 20); do
-  if grep -Fq "DIPX smoke HUD editor rendered" "$LOG"; then break; fi
-  sleep 0.5
-done
-if ! grep -Fq "DIPX smoke HUD editor rendered" "$LOG"; then
-  echo "The HUD editor page did not render."
-  tail -n 120 "$LOG"
-  exit 1
-fi
-HUD_LINE="$(grep -m 1 'DIPX smoke HUD editor rendered' "$LOG" || true)"
-HUD_VALUES="$(sed -nE 's/.*x=([0-9]+) y=([0-9]+) width=([0-9]+) height=([0-9]+).*/\1 \2 \3 \4/p' <<< "$HUD_LINE")"
-if [[ -z "$HUD_VALUES" ]]; then echo "Could not resolve the HUD preview bounds."; exit 1; fi
-read -r HUD_X HUD_Y HUD_WIDTH HUD_HEIGHT <<< "$HUD_VALUES"
-HUD_START_X=$(((HUD_X + HUD_WIDTH / 2) * WINDOW_WIDTH / GUI_WIDTH))
-HUD_START_Y=$(((HUD_Y + 20) * WINDOW_HEIGHT / GUI_HEIGHT))
-HUD_END_X=$((HUD_START_X + 28 * WINDOW_WIDTH / GUI_WIDTH))
-HUD_END_Y=$((HUD_START_Y + 18 * WINDOW_HEIGHT / GUI_HEIGHT))
-xdotool mousemove --sync --window "$WINDOW" "$HUD_START_X" "$HUD_START_Y" mousedown 1
-xdotool mousemove --sync --window "$WINDOW" "$HUD_END_X" "$HUD_END_Y"
-xdotool mouseup 1
-for attempt in $(seq 1 20); do
-  if grep -Fq "DIPX smoke HUD drag completed saved=true" "$LOG"; then break; fi
-  sleep 0.5
-done
-HUD_FILE="$SMOKE_CONFIG_DIR/dipx-hud-layout.properties"
-if ! grep -Fq "DIPX smoke HUD drag completed saved=true" "$LOG" \
-    || [[ ! -f "$HUD_FILE" ]] || ! grep -Fq "element.main=" "$HUD_FILE"; then
-  echo "HUD drag did not persist normalized geometry."
-  cat "$HUD_FILE" 2>/dev/null || true
-  tail -n 120 "$LOG"
-  exit 1
-fi
-PANEL_X=$(((GUI_WIDTH - 470) / 2))
-PANEL_Y=$(((GUI_HEIGHT - 292) / 2))
-HUD_BUTTON_Y=$((PANEL_Y + 252))
-HUD_PLUS_X=$(((PANEL_X + 55) * WINDOW_WIDTH / GUI_WIDTH))
-HUD_BUTTON_CLICK_Y=$((HUD_BUTTON_Y * WINDOW_HEIGHT / GUI_HEIGHT))
-xdotool mousemove --sync --window "$WINDOW" "$HUD_PLUS_X" "$HUD_BUTTON_CLICK_Y" click 1
-for attempt in $(seq 1 20); do
-  if grep -Fq "DIPX smoke HUD scale changed direction=up" "$LOG"; then break; fi
-  sleep 0.5
-done
-if ! grep -Fq "DIPX smoke HUD scale changed direction=up" "$LOG"; then
-  echo "HUD scale increase control did not respond."
-  tail -n 100 "$LOG"
-  exit 1
-fi
-HUD_STATE="$(grep -F 'element.main=' "$HUD_FILE" | tail -n 1)"
-if [[ "$HUD_STATE" != *",1.05" ]]; then
-  echo "HUD scale increase was not persisted: $HUD_STATE"
-  exit 1
-fi
-HUD_RESET_X=$(((PANEL_X + 96) * WINDOW_WIDTH / GUI_WIDTH))
-xdotool mousemove --sync --window "$WINDOW" "$HUD_RESET_X" "$HUD_BUTTON_CLICK_Y" click 1
-for attempt in $(seq 1 20); do
-  if grep -Fq "DIPX smoke HUD layout reset" "$LOG"; then break; fi
-  sleep 0.5
-done
-HUD_STATE="$(grep -F 'element.main=' "$HUD_FILE" | tail -n 1)"
-if ! grep -Fq "DIPX smoke HUD layout reset" "$LOG" || [[ "$HUD_STATE" != *"0.02,0.02,1.0"* ]]; then
-  echo "HUD reset did not restore and persist the default anchor/scale: $HUD_STATE"
-  exit 1
-fi
-# Replace the earlier main-page capture with one genuine capture of the completed
-# HUD editor screen after drag, resize, and reset interactions.
-import -window "$WINDOW" gui-smoke/DIPX-GUI.png
-echo "Captured the genuine DIPX HUD editor after drag/resize/reset." | tee -a gui-smoke/smoke-status.txt
 MODULE_CLICK_X=$(((MODULE_TAB_X + 29) * WINDOW_WIDTH / GUI_WIDTH))
 xdotool mousemove --sync --window "$WINDOW" "$MODULE_CLICK_X" "$TAB_CLICK_Y" click 1
 for attempt in $(seq 1 20); do
