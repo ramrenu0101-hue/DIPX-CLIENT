@@ -193,7 +193,7 @@ jobs:
           grep -q "else if (guiPressed)" DIPXClient.java
           grep -q "DIPXClient.closeGui()" DIPXScreen.java
           test "$(grep -c 'add(pending,' ModuleRegistry.java)" -eq 20
-          unzip -p "$JAR" fabric.mod.json | python3 -c "import json,sys; d=json.load(sys.stdin); print('Fabric metadata:', json.dumps(d, sort_keys=True)); assert d['id']=='dipx'; assert str(d['depends']['minecraft']).lstrip('=')=='1.21.11'; assert 'com.dipx.client.DIPXClient' in d['entrypoints']['client']; print('Verified DIPX Fabric metadata and required classes')"
+          unzip -p "$JAR" fabric.mod.json | python3 -c "import json,sys; d=json.load(sys.stdin); sys.stderr.write('Fabric metadata: '+json.dumps(d,sort_keys=True)+'\\n'); assert d.get('id')=='dipx', 'unexpected Fabric mod id: '+repr(d.get('id')); assert str(d.get('depends',{}).get('minecraft','')).lstrip('=')=='1.21.11', 'unexpected Minecraft dependency: '+repr(d.get('depends',{}).get('minecraft')); assert 'com.dipx.client.DIPXClient' in d.get('entrypoints',{}).get('client',[]), 'missing DIPX client entrypoint'; print('Verified DIPX Fabric metadata and required classes')"
       - name: Prepare virtual display for real GUI smoke test
         run: |
           if ! command -v xvfb-run >/dev/null || ! command -v xdotool >/dev/null || ! command -v import >/dev/null || ! command -v openbox >/dev/null || ! command -v wmctrl >/dev/null || ! command -v glxinfo >/dev/null; then
