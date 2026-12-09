@@ -63,6 +63,7 @@ jobs:
           cp DIPXScreen.java "$SOURCE_ROOT/gui/DIPXScreen.java"
           cp DIPXLayout.java "$SOURCE_ROOT/gui/DIPXLayout.java"
           cp HudLayoutStore.java "$SOURCE_ROOT/gui/HudLayoutStore.java"
+          cp HudLayoutRuntime.java "$SOURCE_ROOT/gui/HudLayoutRuntime.java"
           cp DIPXThemePalette.java "$SOURCE_ROOT/gui/DIPXThemePalette.java"
           cp ModuleRegistry.java "$SOURCE_ROOT/module/ModuleRegistry.java"
           cp ModuleCategory.java "$SOURCE_ROOT/module/ModuleCategory.java"
@@ -127,6 +128,7 @@ jobs:
           jar tf "$JAR" | grep -q com/dipx/client/gui/DIPXScreen.class
           jar tf "$JAR" | grep -q com/dipx/client/gui/DIPXLayout.class
           jar tf "$JAR" | grep -q com/dipx/client/gui/HudLayoutStore.class
+          jar tf "$JAR" | grep -q com/dipx/client/gui/HudLayoutRuntime.class
           jar tf "$JAR" | grep -q com/dipx/client/gui/DIPXThemePalette.class
           jar tf "$JAR" | grep -q com/dipx/client/module/ModuleRegistry.class
           jar tf "$JAR" | grep -q com/dipx/client/module/ModuleConfigStore.class
@@ -139,6 +141,9 @@ jobs:
           jar tf "$JAR" | grep -q com/dipx/client/module/WebEscapeTelemetry.class
           jar tf "$JAR" | grep -q com/dipx/client/module/SpearChargeTelemetry.class
           grep -q "Spear Charge HUD" DIPXClient.java
+          grep -q "HudLayoutRuntime.current" DIPXClient.java
+          grep -q "DIPX smoke HUD editor selected" DIPXScreen.java
+          grep -q "DIPX smoke HUD drag completed" DIPXScreen.java
           grep -q "CombatHudTelemetry.spearRangeLine" DIPXClient.java
           grep -q "getEyePos().distanceTo(((EntityHitResult) client.crosshairTarget).getPos())" DIPXClient.java
           grep -q "ENTITY IN RANGE" CombatHudTelemetry.java
