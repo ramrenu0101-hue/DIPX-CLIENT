@@ -64,6 +64,8 @@ public final class DIPXScreen extends Screen {
     private int categoryPage;
     private int configPage;
     private boolean hudDragging;
+    private boolean hudDragMoved;
+    private double hudDragStartX, hudDragStartY;
 
     public DIPXScreen() {
         super(Text.literal("DIPX CLIENT"));
@@ -651,7 +653,7 @@ public final class DIPXScreen extends Screen {
                 if(click.x()>=x+124&&click.x()<=x+172){boolean saved=HudLayoutRuntime.save();if(Boolean.getBoolean("dipx.smoke.gui"))LOGGER.info("DIPX smoke HUD layout saved success={}",saved);return true;}
             }
             HudLayoutRuntime.View v=HudLayoutRuntime.current(width,height);
-            if(click.x()>=v.x()&&click.x()<=v.x()+v.width()&&click.y()>=v.y()&&click.y()<=v.y()+v.height()){hudDragging=true;return true;}
+            if(click.x()>=v.x()&&click.x()<=v.x()+v.width()&&click.y()>=v.y()&&click.y()<=v.y()+v.height()){hudDragging=true;hudDragMoved=false;hudDragStartX=click.x();hudDragStartY=click.y();return true;}
             return super.mouseClicked(click,doubled);
         }
 
@@ -814,13 +816,21 @@ public final class DIPXScreen extends Screen {
     @Override public boolean mouseDragged(Click click,double offsetX,double offsetY){
         if(page==Page.HUD&&hudDragging){
             HudLayoutRuntime.View view=HudLayoutRuntime.drag(offsetX,offsetY,width,height);
+            hudDragMoved=true;
             if(Boolean.getBoolean("dipx.smoke.gui"))LOGGER.info("DIPX smoke HUD drag deltaX={} deltaY={} x={} y={}",offsetX,offsetY,view.x(),view.y());
             return true;
         }
         return super.mouseDragged(click,offsetX,offsetY);
     }
     @Override public boolean mouseReleased(Click click){
-        if(page==Page.HUD&&hudDragging){hudDragging=false;boolean saved=HudLayoutRuntime.save();if(Boolean.getBoolean("dipx.smoke.gui"))LOGGER.info("DIPX smoke HUD drag completed saved={}",saved);return true;}
+        if(page==Page.HUD&&hudDragging){
+            double dx=click.x()-hudDragStartX,dy=click.y()-hudDragStartY;
+            boolean fallbackApplied=!hudDragMoved;
+            if(fallbackApplied&&(Math.abs(dx)>0.01||Math.abs(dy)>0.01))HudLayoutRuntime.drag(dx,dy,width,height);
+            hudDragging=false;boolean saved=HudLayoutRuntime.save();
+            if(Boolean.getBoolean("dipx.smoke.gui"))LOGGER.info("DIPX smoke HUD drag release deltaX={} deltaY={} fallback={} saved={}",dx,dy,fallbackApplied,saved);
+            return true;
+        }
         return super.mouseReleased(click);
     }
 
