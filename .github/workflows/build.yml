@@ -14,6 +14,7 @@ on:
       - 'DIPXThemePalette.java'
       - 'DIPXLayout.java'
       - 'HudLayoutStore.java'
+      - 'HudLayoutRuntime.java'
       - 'ModuleRegistry.java'
       - 'ModuleCategory.java'
       - 'ModuleConfigStore.java'
