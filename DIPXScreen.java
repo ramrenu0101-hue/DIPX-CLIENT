@@ -642,10 +642,6 @@ public final class DIPXScreen extends Screen {
             return true;
         }
 
-        if(click.x()>=hudTabX&&click.x()<=hudTabX+46&&click.y()>=tabY&&click.y()<=tabY+17){
-            page=Page.HUD;hudDragging=false;if(searchField!=null){searchField.setVisible(false);searchField.setFocused(false);}
-            if(Boolean.getBoolean("dipx.smoke.gui"))LOGGER.info("DIPX smoke HUD editor selected");return true;
-        }
         if(page==Page.HUD){
             int by=y+h-layout.footerHeight()-16;
             if(click.y()>=by&&click.y()<=by+13){
@@ -660,7 +656,7 @@ public final class DIPXScreen extends Screen {
         }
 
         if (page == Page.STYLE) {
-        if (click.x() >= x + w - 76 && click.x() <= x + w - 12
+        if (click.x() >= x + layout.panelWidth() - 76 && click.x() <= x + layout.panelWidth() - 12
                 && click.y() >= y + 69 && click.y() <= y + 86) {
             page = Page.HUD;
             hudDragging = false;
