@@ -828,7 +828,7 @@ public final class DIPXScreen extends Screen {
             boolean fallbackApplied=!hudDragMoved;
             if(fallbackApplied&&(Math.abs(dx)>0.01||Math.abs(dy)>0.01))HudLayoutRuntime.drag(dx,dy,width,height);
             hudDragging=false;boolean saved=HudLayoutRuntime.save();
-            if(Boolean.getBoolean("dipx.smoke.gui"))LOGGER.info("DIPX smoke HUD drag release deltaX={} deltaY={} fallback={} saved={}",dx,dy,fallbackApplied,saved);
+            if(Boolean.getBoolean("dipx.smoke.gui")){LOGGER.info("DIPX smoke HUD drag release deltaX={} deltaY={} fallback={} saved={}",dx,dy,fallbackApplied,saved);LOGGER.info("DIPX smoke HUD drag completed saved={}",saved);}
             return true;
         }
         return super.mouseReleased(click);
