@@ -1320,9 +1320,9 @@ public final class DIPXClient implements ClientModInitializer {
             if (client == null || client.player == null || client.options == null) return;
 
             var hudPlacement = com.dipx.client.gui.HudLayoutRuntime.current(client.getWindow().getScaledWidth(),client.getWindow().getScaledHeight());
-            var hudMatrices=drawContext.getMatrices();hudMatrices.push();
-            hudMatrices.translate(hudPlacement.x(),hudPlacement.y(),0.0);
-            hudMatrices.scale((float)hudPlacement.scale(),(float)hudPlacement.scale(),1.0F);
+            var hudMatrices=drawContext.getMatrices();hudMatrices.pushMatrix();
+            hudMatrices.translate((float)hudPlacement.x(),(float)hudPlacement.y());
+            hudMatrices.scale((float)hudPlacement.scale(),(float)hudPlacement.scale());
             try {
             int total = ModuleRegistry.all().size();
             long active = ModuleRegistry.enabledCount();
@@ -1598,7 +1598,7 @@ public final class DIPXClient implements ClientModInitializer {
                 y += 12;
                 if (pearlAvailable) drawPearlGraph(drawContext, client, pearlPreview);
             }
-            } finally { hudMatrices.pop(); }
+            } finally { hudMatrices.popMatrix(); }
         });
     }
 }
