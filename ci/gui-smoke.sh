@@ -325,10 +325,12 @@ for attempt in $(seq 1 20); do
   sleep 0.5
 done
 HUD_FILE="$SMOKE_CONFIG_DIR/dipx-hud-layout.properties"
+HUD_STATE_AFTER_DRAG="$(grep -F 'element.main=' "$HUD_FILE" | tail -n 1)"
 if ! grep -Fq "DIPX smoke HUD drag release deltaX=" "$LOG" \
-    || ! grep -Fq "DIPX smoke HUD drag release deltaX=" "$LOG" \
-    || [[ ! -f "$HUD_FILE" ]] || ! grep -Fq "element.main=" "$HUD_FILE"; then
-  echo "HUD drag did not persist normalized geometry."
+    || ! grep -Fq "saved=true" "$LOG" \
+    || [[ ! -f "$HUD_FILE" ]] || [[ -z "$HUD_STATE_AFTER_DRAG" ]] \
+    || [[ "$HUD_STATE_AFTER_DRAG" == *"0.02,0.02,1.0"* ]]; then
+  echo "HUD drag did not persist a changed normalized position: $HUD_STATE_AFTER_DRAG"
   cat "$HUD_FILE" 2>/dev/null || true
   tail -n 120 "$LOG"
   exit 1
