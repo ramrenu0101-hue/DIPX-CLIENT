@@ -1319,6 +1319,11 @@ public final class DIPXClient implements ClientModInitializer {
             var client = net.minecraft.client.MinecraftClient.getInstance();
             if (client == null || client.player == null || client.options == null) return;
 
+            var hudPlacement = com.dipx.client.gui.HudLayoutRuntime.current(client.getWindow().getScaledWidth(),client.getWindow().getScaledHeight());
+            var hudMatrices=drawContext.getMatrices();hudMatrices.push();
+            hudMatrices.translate(hudPlacement.x(),hudPlacement.y(),0.0);
+            hudMatrices.scale((float)hudPlacement.scale(),(float)hudPlacement.scale(),1.0F);
+            try {
             int total = ModuleRegistry.all().size();
             long active = ModuleRegistry.enabledCount();
             int x = 8;
@@ -1593,6 +1598,7 @@ public final class DIPXClient implements ClientModInitializer {
                 y += 12;
                 if (pearlAvailable) drawPearlGraph(drawContext, client, pearlPreview);
             }
+            } finally { hudMatrices.pop(); }
         });
     }
 }
