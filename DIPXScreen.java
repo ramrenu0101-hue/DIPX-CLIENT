@@ -138,9 +138,9 @@ public final class DIPXScreen extends Screen {
         super.init();
         loadUiSettings();
         DIPXLayout layout = DIPXLayout.calculate(width, height, uiScale);
-        int searchWidth = Math.max(1, layout.contentWidth() - 232);
+        int searchWidth = Math.max(1, layout.contentWidth() - 186);
         searchField = addDrawableChild(new TextFieldWidget(
-                textRenderer, layout.panelX() + layout.contentX() + 230,
+                textRenderer, layout.panelX() + layout.contentX() + 180,
                 layout.panelY() + 45, searchWidth, 18, Text.literal("Search modules")));
         searchField.setPlaceholder(Text.literal("Search modules..."));
         searchField.setMaxLength(32);
@@ -183,8 +183,8 @@ public final class DIPXScreen extends Screen {
         int contentWidth = Math.max(1, w - 24);
         context.fill(x + 8, y + 69, x + w - 8, footerY - 4, palette.surface());
         context.drawText(textRenderer, "APPEARANCE", contentX, y + 73, 0xFFE9D8FF, false);
-        context.drawText(textRenderer, THEME_COUNT + " THEMES",
-                x + w - 78, y + 73, 0xFF91889F, false);
+        drawTab(context, textRenderer, x + w - 76, y + 69, 64, 17,
+                "HUD EDITOR", false, palette);
 
         int columns = Math.max(4, Math.min(10, contentWidth / 28));
         int gap = 4;
@@ -409,9 +409,9 @@ public final class DIPXScreen extends Screen {
             int styleTabX = contentX + 64;
             int configTabX = contentX + 122;
             if (searchField != null) {
-                searchField.setX(contentX + 230);
+                searchField.setX(contentX + 180);
                 searchField.setY(tabY - 1);
-                searchField.setWidth(Math.max(1, layout.contentWidth() - 232));
+                searchField.setWidth(Math.max(1, layout.contentWidth() - 186));
                 searchField.setVisible(page == Page.MODULES && searchField.getWidth() >= 70);
             }
 
@@ -436,12 +436,11 @@ public final class DIPXScreen extends Screen {
                     page == Page.STYLE, palette);
             drawTab(ctx, textRenderer, configTabX, tabY, 50, 17, "CONFIGS",
                     page == Page.CONFIGS, palette);
-            drawTab(ctx, textRenderer, contentX + 176, tabY, 46, 17, "HUD",
-                    page == Page.HUD, palette);
+
             if (Boolean.getBoolean("dipx.smoke.gui") && !smokeControlsLogged) {
                 smokeControlsLogged = true;
-                LOGGER.info("DIPX smoke tabs modules={} style={} configs={} hud={} y={} width=58 height=17",
-                        contentX, styleTabX, configTabX, contentX + 176, tabY);
+                LOGGER.info("DIPX smoke tabs modules={} style={} configs={} y={} width=58 height=17",
+                        contentX, styleTabX, configTabX, tabY);
                 if (searchField != null) {
                     LOGGER.info("DIPX smoke search field x={} y={} width={} height={}",
                             searchField.getX(), searchField.getY(),
@@ -610,7 +609,6 @@ public final class DIPXScreen extends Screen {
         int tabY = y + 46;
         int styleTabX = contentX + 64;
         int configTabX = contentX + 122;
-        int hudTabX = contentX + 176;
 
         if (click.x() >= contentX && click.x() <= contentX + 58
                 && click.y() >= tabY && click.y() <= tabY + 17) {
@@ -662,6 +660,13 @@ public final class DIPXScreen extends Screen {
         }
 
         if (page == Page.STYLE) {
+        if (click.x() >= x + w - 76 && click.x() <= x + w - 12
+                && click.y() >= y + 69 && click.y() <= y + 86) {
+            page = Page.HUD;
+            hudDragging = false;
+            if (Boolean.getBoolean("dipx.smoke.gui")) LOGGER.info("DIPX smoke HUD editor selected");
+            return true;
+        }
             int styleX = x + 12;
             int styleWidth = Math.max(1, layout.panelWidth() - 24);
             int columns = Math.max(4, Math.min(10, styleWidth / 28));
