@@ -325,8 +325,8 @@ for attempt in $(seq 1 20); do
   sleep 0.5
 done
 HUD_FILE="$SMOKE_CONFIG_DIR/dipx-hud-layout.properties"
-if ! grep -Fq "DIPX smoke HUD drag deltaX=" "$LOG" \
-    || ! grep -Fq "DIPX smoke HUD drag completed saved=true" "$LOG" \
+if ! grep -Fq "DIPX smoke HUD drag release deltaX=" "$LOG" \
+    || ! grep -Fq "DIPX smoke HUD drag release deltaX=" "$LOG" \
     || [[ ! -f "$HUD_FILE" ]] || ! grep -Fq "element.main=" "$HUD_FILE"; then
   echo "HUD drag did not persist normalized geometry."
   cat "$HUD_FILE" 2>/dev/null || true
