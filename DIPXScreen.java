@@ -44,7 +44,7 @@ public final class DIPXScreen extends Screen {
     private static int themeIndex;
     private static double uiScale = 1.0;
 
-    private enum Page { MODULES, STYLE, CONFIGS }
+    private enum Page { MODULES, STYLE, CONFIGS, HUD }
 
     private static final String[] PROFILE_IDS = {
             "all-rounder", "mace-pvp", "spear-pvp", "movement", "minimal-hud"
@@ -63,6 +63,7 @@ public final class DIPXScreen extends Screen {
     private int modulePage;
     private int categoryPage;
     private int configPage;
+    private boolean hudDragging;
 
     public DIPXScreen() {
         super(Text.literal("DIPX CLIENT"));
@@ -137,9 +138,9 @@ public final class DIPXScreen extends Screen {
         super.init();
         loadUiSettings();
         DIPXLayout layout = DIPXLayout.calculate(width, height, uiScale);
-        int searchWidth = Math.max(1, layout.contentWidth() - 186);
+        int searchWidth = Math.max(1, layout.contentWidth() - 232);
         searchField = addDrawableChild(new TextFieldWidget(
-                textRenderer, layout.panelX() + layout.contentX() + 180,
+                textRenderer, layout.panelX() + layout.contentX() + 230,
                 layout.panelY() + 45, searchWidth, 18, Text.literal("Search modules")));
         searchField.setPlaceholder(Text.literal("Search modules..."));
         searchField.setMaxLength(32);
@@ -362,6 +363,25 @@ public final class DIPXScreen extends Screen {
         }
     }
 
+    private void drawHudEditorPage(DrawContext ctx,int x,int y,int w,int h,int footerY,DIPXThemePalette palette){
+        ctx.fill(x+8,y+69,x+w-8,footerY-4,palette.surface());
+        ctx.drawText(textRenderer,"HUD EDITOR",x+12,y+73,0xFFE9D8FF,false);
+        ctx.drawText(textRenderer,"DRAG PREVIEW  /  +/- SCALE",x+12,y+87,palette.mutedText(),false);
+        HudLayoutRuntime.View v=HudLayoutRuntime.current(width,height);int px=v.x(),py=v.y(),pw=v.width(),ph=v.height();
+        ctx.fill(px,py,px+pw,py+ph,0xE51A1423);ctx.fill(px,py,px+pw,py+2,palette.accent());ctx.fill(px,py,px+2,py+ph,palette.accent());
+        ctx.drawText(textRenderer,"DIPX HUD  ·  "+String.format(Locale.ROOT,"%.2fx",v.scale()),px+8,py+7,0xFFE9D8FF,false);
+        ctx.drawText(textRenderer,"XYZ: 120.5 / 64.0 / -32.0",px+8,py+22,0xFFE6D9FF,false);
+        ctx.drawText(textRenderer,"Attack timing: 100% READY",px+8,py+35,0xFF9AF5BD,false);
+        ctx.drawText(textRenderer,"Spear charge: ENGAGED",px+8,py+48,0xFF9CE8FF,false);
+        ctx.drawText(textRenderer,"Movement: 5.42 m/s",px+8,py+61,0xFFB7D8FF,false);
+        ctx.drawText(textRenderer,"Pearl path: 12 ticks",px+8,py+74,0xFFD9B7FF,false);
+        ctx.drawText(textRenderer,"Drag this panel to reposition",px+8,py+Math.max(86,ph-17),0xFFAAA1B7,false);
+        int by=footerY-16;drawTab(ctx,textRenderer,x+12,by,26,13,"-",false,palette);drawTab(ctx,textRenderer,x+42,by,26,13,"+",false,palette);
+        drawTab(ctx,textRenderer,x+72,by,48,13,"RESET",false,palette);drawTab(ctx,textRenderer,x+124,by,48,13,"SAVE",false,palette);
+        ctx.drawText(textRenderer,"SCALE "+String.format(Locale.ROOT,"%.2f",v.scale()),x+180,by+3,palette.mutedText(),false);
+        if(Boolean.getBoolean("dipx.smoke.gui"))LOGGER.info("DIPX smoke HUD editor rendered x={} y={} width={} height={} scale={}",px,py,pw,ph,v.scale());
+    }
+
     @Override
     public void render(DrawContext ctx, int mouseX, int mouseY, float delta) {
         try {
@@ -388,10 +408,11 @@ public final class DIPXScreen extends Screen {
             int tabY = y + 46;
             int styleTabX = contentX + 64;
             int configTabX = contentX + 122;
+        int hudTabX = contentX + 176;
             if (searchField != null) {
-                searchField.setX(contentX + 180);
+                searchField.setX(contentX + 230);
                 searchField.setY(tabY - 1);
-                searchField.setWidth(Math.max(1, layout.contentWidth() - 186));
+                searchField.setWidth(Math.max(1, layout.contentWidth() - 232));
                 searchField.setVisible(page == Page.MODULES && searchField.getWidth() >= 70);
             }
 
@@ -416,6 +437,8 @@ public final class DIPXScreen extends Screen {
                     page == Page.STYLE, palette);
             drawTab(ctx, textRenderer, configTabX, tabY, 50, 17, "CONFIGS",
                     page == Page.CONFIGS, palette);
+            drawTab(ctx, textRenderer, contentX + 176, tabY, 46, 17, "HUD",
+                    page == Page.HUD, palette);
             if (Boolean.getBoolean("dipx.smoke.gui") && !smokeControlsLogged) {
                 smokeControlsLogged = true;
                 LOGGER.info("DIPX smoke tabs modules={} style={} configs={} y={} width=58 height=17",
@@ -437,6 +460,11 @@ public final class DIPXScreen extends Screen {
             if (page == Page.CONFIGS) {
                 drawConfigsPage(ctx, layout, x, y, w, footerY, mouseX, mouseY, palette);
                 super.render(ctx, mouseX, mouseY, delta);
+                return;
+            }
+            if (page == Page.HUD) {
+                drawHudEditorPage(ctx,x,y,w,h,footerY,palette);
+                super.render(ctx,mouseX,mouseY,delta);
                 return;
             }
 
@@ -616,6 +644,23 @@ public final class DIPXScreen extends Screen {
             return true;
         }
 
+        if(click.x()>=hudTabX&&click.x()<=hudTabX+46&&click.y()>=tabY&&click.y()<=tabY+17){
+            page=Page.HUD;hudDragging=false;if(searchField!=null){searchField.setVisible(false);searchField.setFocused(false);}
+            if(Boolean.getBoolean("dipx.smoke.gui"))LOGGER.info("DIPX smoke HUD editor selected");return true;
+        }
+        if(page==Page.HUD){
+            int by=y+h-layout.footerHeight()-16;
+            if(click.y()>=by&&click.y()<=by+13){
+                if(click.x()>=x+12&&click.x()<=x+38){HudLayoutRuntime.resize(-.05,width,height);HudLayoutRuntime.save();return true;}
+                if(click.x()>=x+42&&click.x()<=x+68){HudLayoutRuntime.resize(.05,width,height);HudLayoutRuntime.save();return true;}
+                if(click.x()>=x+72&&click.x()<=x+120){HudLayoutRuntime.reset(width,height);HudLayoutRuntime.save();return true;}
+                if(click.x()>=x+124&&click.x()<=x+172){boolean saved=HudLayoutRuntime.save();if(Boolean.getBoolean("dipx.smoke.gui"))LOGGER.info("DIPX smoke HUD layout saved success={}",saved);return true;}
+            }
+            HudLayoutRuntime.View v=HudLayoutRuntime.current(width,height);
+            if(click.x()>=v.x()&&click.x()<=v.x()+v.width()&&click.y()>=v.y()&&click.y()<=v.y()+v.height()){hudDragging=true;return true;}
+            return super.mouseClicked(click,doubled);
+        }
+
         if (page == Page.STYLE) {
             int styleX = x + 12;
             int styleWidth = Math.max(1, layout.panelWidth() - 24);
@@ -765,8 +810,18 @@ public final class DIPXScreen extends Screen {
         return super.mouseClicked(click, doubled);
     }
 
+    @Override public boolean mouseDragged(Click click,double offsetX,double offsetY){
+        if(page==Page.HUD&&hudDragging){HudLayoutRuntime.drag(offsetX,offsetY,width,height);return true;}
+        return super.mouseDragged(click,offsetX,offsetY);
+    }
+    @Override public boolean mouseReleased(Click click){
+        if(page==Page.HUD&&hudDragging){hudDragging=false;boolean saved=HudLayoutRuntime.save();if(Boolean.getBoolean("dipx.smoke.gui"))LOGGER.info("DIPX smoke HUD drag completed saved={}",saved);return true;}
+        return super.mouseReleased(click);
+    }
+
     @Override
     public void close() {
+        HudLayoutRuntime.save();
         DIPXClient.closeGui();
     }
 
