@@ -408,7 +408,6 @@ public final class DIPXScreen extends Screen {
             int tabY = y + 46;
             int styleTabX = contentX + 64;
             int configTabX = contentX + 122;
-        int hudTabX = contentX + 176;
             if (searchField != null) {
                 searchField.setX(contentX + 230);
                 searchField.setY(tabY - 1);
@@ -611,6 +610,7 @@ public final class DIPXScreen extends Screen {
         int tabY = y + 46;
         int styleTabX = contentX + 64;
         int configTabX = contentX + 122;
+        int hudTabX = contentX + 176;
 
         if (click.x() >= contentX && click.x() <= contentX + 58
                 && click.y() >= tabY && click.y() <= tabY + 17) {
