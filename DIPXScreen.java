@@ -441,8 +441,8 @@ public final class DIPXScreen extends Screen {
                     page == Page.HUD, palette);
             if (Boolean.getBoolean("dipx.smoke.gui") && !smokeControlsLogged) {
                 smokeControlsLogged = true;
-                LOGGER.info("DIPX smoke tabs modules={} style={} configs={} y={} width=58 height=17",
-                        contentX, styleTabX, configTabX, tabY);
+                LOGGER.info("DIPX smoke tabs modules={} style={} configs={} hud={} y={} width=58 height=17",
+                        contentX, styleTabX, configTabX, contentX + 176, tabY);
                 if (searchField != null) {
                     LOGGER.info("DIPX smoke search field x={} y={} width={} height={}",
                             searchField.getX(), searchField.getY(),
@@ -651,9 +651,9 @@ public final class DIPXScreen extends Screen {
         if(page==Page.HUD){
             int by=y+h-layout.footerHeight()-16;
             if(click.y()>=by&&click.y()<=by+13){
-                if(click.x()>=x+12&&click.x()<=x+38){HudLayoutRuntime.resize(-.05,width,height);HudLayoutRuntime.save();return true;}
-                if(click.x()>=x+42&&click.x()<=x+68){HudLayoutRuntime.resize(.05,width,height);HudLayoutRuntime.save();return true;}
-                if(click.x()>=x+72&&click.x()<=x+120){HudLayoutRuntime.reset(width,height);HudLayoutRuntime.save();return true;}
+                if(click.x()>=x+12&&click.x()<=x+38){HudLayoutRuntime.resize(-.05,width,height);HudLayoutRuntime.save();if(Boolean.getBoolean("dipx.smoke.gui"))LOGGER.info("DIPX smoke HUD scale changed direction=down");return true;}
+                if(click.x()>=x+42&&click.x()<=x+68){HudLayoutRuntime.resize(.05,width,height);HudLayoutRuntime.save();if(Boolean.getBoolean("dipx.smoke.gui"))LOGGER.info("DIPX smoke HUD scale changed direction=up");return true;}
+                if(click.x()>=x+72&&click.x()<=x+120){HudLayoutRuntime.reset(width,height);HudLayoutRuntime.save();if(Boolean.getBoolean("dipx.smoke.gui"))LOGGER.info("DIPX smoke HUD layout reset");return true;}
                 if(click.x()>=x+124&&click.x()<=x+172){boolean saved=HudLayoutRuntime.save();if(Boolean.getBoolean("dipx.smoke.gui"))LOGGER.info("DIPX smoke HUD layout saved success={}",saved);return true;}
             }
             HudLayoutRuntime.View v=HudLayoutRuntime.current(width,height);
