@@ -812,7 +812,11 @@ public final class DIPXScreen extends Screen {
     }
 
     @Override public boolean mouseDragged(Click click,double offsetX,double offsetY){
-        if(page==Page.HUD&&hudDragging){HudLayoutRuntime.drag(offsetX,offsetY,width,height);return true;}
+        if(page==Page.HUD&&hudDragging){
+            HudLayoutRuntime.View view=HudLayoutRuntime.drag(offsetX,offsetY,width,height);
+            if(Boolean.getBoolean("dipx.smoke.gui"))LOGGER.info("DIPX smoke HUD drag deltaX={} deltaY={} x={} y={}",offsetX,offsetY,view.x(),view.y());
+            return true;
+        }
         return super.mouseDragged(click,offsetX,offsetY);
     }
     @Override public boolean mouseReleased(Click click){
