@@ -26,6 +26,18 @@ public final class HudLayoutStoreSmokeTest {
                         && resized.x() == moved.x() && resized.y() == moved.y(),
                 "Resize must preserve the dragged anchor");
 
+        store.set("edge", new HudLayoutStore.Placement(0.5, 0.5, 1.0));
+        HudLayoutStore.Placement edgeDrag = store.dragWithin("edge", 900, 700, 1000, 800, 240, 160);
+        check(Math.abs(edgeDrag.x() - 0.76) < 1.0e-9
+                        && Math.abs(edgeDrag.y() - 0.80) < 1.0e-9,
+                "Dragging must clamp the entire widget, not only its anchor, to the viewport");
+        HudLayoutStore.Placement edgeResize = store.fitToViewport("edge", 1000, 800, 400, 220);
+        check(Math.abs(edgeResize.x() - 0.60) < 1.0e-9
+                        && Math.abs(edgeResize.y() - 0.725) < 1.0e-9,
+                "A larger resized widget must be repositioned fully inside the viewport");
+        check(edgeResize.scale() == edgeDrag.scale(),
+                "Viewport fitting must not modify the chosen scale");
+
         HudLayoutStore.Placement bounded = new HudLayoutStore.Placement(4.0, -2.0, 9.0);
         check(bounded.x() == 1.0 && bounded.y() == 0.0
                         && bounded.scale() == HudLayoutStore.MAX_SCALE,

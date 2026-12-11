@@ -58,6 +58,44 @@ public final class HudLayoutStore {
         return moved;
     }
 
+    /**
+     * Drag an element while keeping its full scaled bounds inside the viewport.
+     * Coordinates remain normalized, but the maximum anchor accounts for the
+     * element dimensions so an edge drag cannot persist an off-screen widget.
+     */
+    public Placement dragWithin(String id, double deltaX, double deltaY,
+                                int screenWidth, int screenHeight,
+                                int elementWidth, int elementHeight) {
+        if (screenWidth <= 0 || screenHeight <= 0 || elementWidth < 0 || elementHeight < 0
+                || !Double.isFinite(deltaX) || !Double.isFinite(deltaY)) {
+            throw new IllegalArgumentException("valid viewport, element and drag dimensions are required");
+        }
+        Placement old = get(id);
+        double maxX = Math.max(0, screenWidth - elementWidth) / (double) screenWidth;
+        double maxY = Math.max(0, screenHeight - elementHeight) / (double) screenHeight;
+        Placement moved = new Placement(
+                clamp(old.x() + deltaX / screenWidth, 0.0, maxX),
+                clamp(old.y() + deltaY / screenHeight, 0.0, maxY),
+                old.scale());
+        set(id, moved);
+        return moved;
+    }
+
+    /** Keep a resized element fully visible without changing its scale. */
+    public Placement fitToViewport(String id, int screenWidth, int screenHeight,
+                                   int elementWidth, int elementHeight) {
+        if (screenWidth <= 0 || screenHeight <= 0 || elementWidth < 0 || elementHeight < 0) {
+            throw new IllegalArgumentException("valid viewport and element dimensions are required");
+        }
+        Placement old = get(id);
+        double maxX = Math.max(0, screenWidth - elementWidth) / (double) screenWidth;
+        double maxY = Math.max(0, screenHeight - elementHeight) / (double) screenHeight;
+        Placement fitted = new Placement(clamp(old.x(), 0.0, maxX),
+                clamp(old.y(), 0.0, maxY), old.scale());
+        set(id, fitted);
+        return fitted;
+    }
+
     /** Change only the selected element's scale; positions remain untouched. */
     public Placement resize(String id, double scaleDelta) {
         if (!Double.isFinite(scaleDelta)) {
