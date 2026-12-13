@@ -6,6 +6,8 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Runtime bridge for the pure, normalized per-widget HUD layout model. */
 public final class HudLayoutRuntime {
@@ -101,6 +103,40 @@ public final class HudLayoutRuntime {
     /** Backwards-compatible combined-panel reset. */
     public static synchronized View reset(int sw, int sh) {
         return reset("main", sw, sh, 236, 244);
+    }
+
+
+    /** A logical widget descriptor in HUD paint order (last entry is topmost). */
+    public record Widget(String id, int logicalWidth, int logicalHeight) {}
+
+    /**
+     * Selects the topmost widget using the exact viewport-resolved bounds used
+     * by rendering. The input list must be supplied in paint order.
+     */
+    public static synchronized String hitTest(List<Widget> widgets, int sw, int sh,
+                                               double pointerX, double pointerY) {
+        if (widgets == null) return null;
+        List<String> ids = new ArrayList<>(widgets.size());
+        List<HudWidgetGeometry.Bounds> bounds = new ArrayList<>(widgets.size());
+        for (Widget widget : widgets) {
+            if (widget == null || widget.id() == null || widget.id().isBlank()
+                    || widget.logicalWidth() <= 0 || widget.logicalHeight() <= 0) {
+                ids.add(null);
+                bounds.add(null);
+                continue;
+            }
+            View view;
+            try {
+                view = current(widget.id(), sw, sh, widget.logicalWidth(), widget.logicalHeight());
+            } catch (IllegalArgumentException invalid) {
+                ids.add(null);
+                bounds.add(null);
+                continue;
+            }
+            ids.add(widget.id());
+            bounds.add(new HudWidgetGeometry.Bounds(view.x(), view.y(), view.width(), view.height()));
+        }
+        return HudWidgetGeometry.topmost(ids, bounds, pointerX, pointerY);
     }
 
     public static synchronized boolean save() {
