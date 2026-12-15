@@ -11,7 +11,8 @@ public final class HudWidgetCatalogSmokeTest {
         ModuleRegistry.registerDefaults();
         var modules = ModuleRegistry.all();
         var widgets = HudWidgetCatalog.all();
-        check(widgets.size() == modules.size(), "every implemented module must have one HUD tile");
+        long hudModules = modules.stream().filter(module -> module.name().endsWith("HUD") || module.name().endsWith("Counter")).count();
+        check(widgets.size() == hudModules, "only modules with actual HUD output receive editor tiles");
         Set<String> ids = new HashSet<>();
         for (int i = 0; i < modules.size(); i++) {
             var module = modules.get(i);
@@ -23,6 +24,8 @@ public final class HudWidgetCatalogSmokeTest {
             check(widget.enabled() == module.enabled(), "tile state reflects the real module toggle");
             check(HudWidgetCatalog.find(widget.id()).equals(widget), "widget lookup resolves exact descriptor");
         }
+        check(HudWidgetCatalog.find("fullbright") == null, "non-HUD utility modules are not exposed as HUD widgets");
+        check(HudWidgetCatalog.find("toggle-sprint") == null, "movement actions without HUD output are not exposed as widgets");
         check(HudWidgetCatalog.find("../invalid") == null, "unknown IDs do not resolve");
         boolean rejected = false;
         try { HudWidgetCatalog.idFor("   "); } catch (IllegalArgumentException expected) { rejected = true; }
