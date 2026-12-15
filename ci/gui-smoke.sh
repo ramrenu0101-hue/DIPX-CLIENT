@@ -325,7 +325,7 @@ for attempt in $(seq 1 20); do
   sleep 0.5
 done
 HUD_FILE="$SMOKE_CONFIG_DIR/dipx-hud-layout.properties"
-HUD_STATE_AFTER_DRAG="$(grep -F 'element.fullbright=' "$HUD_FILE" | tail -n 1)"
+HUD_STATE_AFTER_DRAG="$(grep -F 'element.movement-telemetry-hud=' "$HUD_FILE" | tail -n 1)"
 if ! grep -Fq "DIPX smoke HUD drag release deltaX=" "$LOG" \
     || ! grep -Fq "saved=true" "$LOG" \
     || [[ ! -f "$HUD_FILE" ]] || [[ -z "$HUD_STATE_AFTER_DRAG" ]] \
@@ -351,7 +351,7 @@ if ! grep -Fq "DIPX smoke HUD scale changed direction=up" "$LOG"; then
   tail -n 100 "$LOG"
   exit 1
 fi
-HUD_STATE="$(grep -F 'element.fullbright=' "$HUD_FILE" | tail -n 1)"
+HUD_STATE="$(grep -F 'element.movement-telemetry-hud=' "$HUD_FILE" | tail -n 1)"
 if [[ "$HUD_STATE" != *",1.05" ]]; then
   echo "HUD scale increase was not persisted: $HUD_STATE"
   exit 1
@@ -362,7 +362,7 @@ for attempt in $(seq 1 20); do
   if grep -Fq "DIPX smoke HUD layout reset" "$LOG"; then break; fi
   sleep 0.5
 done
-HUD_STATE="$(grep -F 'element.fullbright=' "$HUD_FILE" | tail -n 1)"
+HUD_STATE="$(grep -F 'element.movement-telemetry-hud=' "$HUD_FILE" | tail -n 1)"
 if ! grep -Fq "DIPX smoke HUD layout reset" "$LOG" || [[ "$HUD_STATE" != *"0.02,0.02,1.0"* ]]; then
   echo "HUD reset did not restore and persist the default anchor/scale: $HUD_STATE"
   exit 1
