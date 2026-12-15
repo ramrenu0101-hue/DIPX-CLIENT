@@ -67,7 +67,7 @@ public final class DIPXScreen extends Screen {
     private boolean hudDragging;
     private boolean hudDragMoved;
     private double hudDragStartX, hudDragStartY;
-    private String selectedHudWidget = "fullbright";
+    private String selectedHudWidget = "movement-telemetry-hud";
 
     public DIPXScreen() {
         super(Text.literal("DIPX CLIENT"));
