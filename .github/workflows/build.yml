@@ -16,6 +16,7 @@ on:
       - 'HudLayoutStore.java'
       - 'HudLayoutRuntime.java'
       - 'HudWidgetGeometry.java'
+      - 'HudWidgetCatalog.java'
       - 'ModuleRegistry.java'
       - 'ModuleCategory.java'
       - 'ModuleConfigStore.java'
@@ -67,6 +68,7 @@ jobs:
           cp HudLayoutStore.java "$SOURCE_ROOT/gui/HudLayoutStore.java"
           cp HudLayoutRuntime.java "$SOURCE_ROOT/gui/HudLayoutRuntime.java"
           cp HudWidgetGeometry.java "$SOURCE_ROOT/gui/HudWidgetGeometry.java"
+          cp HudWidgetCatalog.java "$SOURCE_ROOT/gui/HudWidgetCatalog.java"
           cp DIPXThemePalette.java "$SOURCE_ROOT/gui/DIPXThemePalette.java"
           cp ModuleRegistry.java "$SOURCE_ROOT/module/ModuleRegistry.java"
           cp ModuleCategory.java "$SOURCE_ROOT/module/ModuleCategory.java"
@@ -104,11 +106,14 @@ jobs:
             "$DIPX_PROJECT/src/client/java/com/dipx/client/gui/DIPXLayout.java" \
             "$DIPX_PROJECT/src/client/java/com/dipx/client/gui/HudLayoutStore.java" \
             "$DIPX_PROJECT/src/client/java/com/dipx/client/gui/HudWidgetGeometry.java" \
+            "$DIPX_PROJECT/src/client/java/com/dipx/client/gui/HudWidgetCatalog.java" \
             "$DIPX_PROJECT/src/client/java/com/dipx/client/gui/DIPXThemePalette.java" \
             ci/ModuleRegistrySmokeTest.java
           java -cp /tmp/dipx-regression com.dipx.client.ci.ModuleRegistrySmokeTest
           javac -cp /tmp/dipx-regression -d /tmp/dipx-regression ci/HudLayoutStoreSmokeTest.java
           java -cp /tmp/dipx-regression com.dipx.client.ci.HudLayoutStoreSmokeTest
+          javac -cp /tmp/dipx-regression -d /tmp/dipx-regression ci/HudWidgetCatalogSmokeTest.java
+          java -cp /tmp/dipx-regression com.dipx.client.ci.HudWidgetCatalogSmokeTest
           javac -cp /tmp/dipx-regression -d /tmp/dipx-regression ci/HudWidgetGeometrySmokeTest.java
           java -cp /tmp/dipx-regression com.dipx.client.ci.HudWidgetGeometrySmokeTest
       - name: Build Fabric client
@@ -136,6 +141,7 @@ jobs:
           jar tf "$JAR" | grep -q com/dipx/client/gui/HudLayoutStore.class
           jar tf "$JAR" | grep -q com/dipx/client/gui/HudLayoutRuntime.class
           jar tf "$JAR" | grep -q com/dipx/client/gui/HudWidgetGeometry.class
+          jar tf "$JAR" | grep -q com/dipx/client/gui/HudWidgetCatalog.class
           jar tf "$JAR" | grep -q com/dipx/client/gui/DIPXThemePalette.class
           jar tf "$JAR" | grep -q com/dipx/client/module/ModuleRegistry.class
           jar tf "$JAR" | grep -q com/dipx/client/module/ModuleConfigStore.class
@@ -155,6 +161,8 @@ jobs:
           grep -q "reset(String id, int sw, int sh" HudLayoutRuntime.java
           grep -q "hitTest(List<Widget> widgets" HudLayoutRuntime.java
           grep -q "HudWidgetGeometry.topmost" HudLayoutRuntime.java
+          grep -q "HudLayoutRuntime.ensureDefaults" DIPXScreen.java
+          grep -q "HudWidgetCatalog.all()" DIPXScreen.java
           grep -q "DIPX smoke HUD editor selected" DIPXScreen.java
           grep -q "DIPX smoke HUD drag completed" DIPXScreen.java
           grep -q "CombatHudTelemetry.spearRangeLine" DIPXClient.java
