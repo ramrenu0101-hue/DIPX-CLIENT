@@ -1,5 +1,6 @@
 name: Build DIPX Client
 # Keep the registry-backed HUD catalog test in the same full GUI/world verification gate.
+# The catalog is a filtered projection; its order is checked by registry indices.
 
 on:
   workflow_dispatch:
