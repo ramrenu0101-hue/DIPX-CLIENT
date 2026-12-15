@@ -47,7 +47,7 @@ public final class HudLayoutRuntime {
             int column = index % 2;
             int row = index / 2;
             double x = column == 0 ? 0.02 : 0.52;
-            double y = Math.min(0.92, 0.02 + row * 0.052);
+            double y = Math.min(0.92, 0.02 + row * 0.105);
             STORE.set(widget.id(), new HudLayoutStore.Placement(x, y, 1.0));
             View view = current(widget.id(), sw, sh, widget.logicalWidth(), widget.logicalHeight());
             STORE.fitToViewport(widget.id(), Math.max(1, sw), Math.max(1, sh), view.width(), view.height());
