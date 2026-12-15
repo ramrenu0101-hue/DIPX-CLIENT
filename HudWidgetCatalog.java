@@ -13,13 +13,13 @@ public final class HudWidgetCatalog {
                          int logicalHeight, boolean enabled) {}
 
     public static List<Widget> all() {
-        return ModuleRegistry.all().stream().map(HudWidgetCatalog::from).toList();
+        return ModuleRegistry.all().stream().filter(HudWidgetCatalog::hasHudOutput)
+                .map(HudWidgetCatalog::from).toList();
     }
 
     public static Widget find(String id) {
         if (id == null || id.isBlank()) return null;
-        return ModuleRegistry.all().stream().map(HudWidgetCatalog::from)
-                .filter(widget -> widget.id().equals(id)).findFirst().orElse(null);
+        return all().stream().filter(widget -> widget.id().equals(id)).findFirst().orElse(null);
     }
 
     public static String idFor(String moduleName) {
@@ -30,6 +30,10 @@ public final class HudWidgetCatalog {
                 .replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
         if (id.isBlank()) throw new IllegalArgumentException("module name has no stable ID");
         return id;
+    }
+
+    private static boolean hasHudOutput(DIPXModule module) {
+        return module.name().endsWith("HUD") || module.name().endsWith("Counter");
     }
 
     private static Widget from(DIPXModule module) {
