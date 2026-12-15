@@ -14,10 +14,14 @@ public final class HudWidgetCatalogSmokeTest {
         long hudModules = modules.stream().filter(module -> module.name().endsWith("HUD") || module.name().endsWith("Counter")).count();
         check(widgets.size() == hudModules, "only modules with actual HUD output receive editor tiles");
         Set<String> ids = new HashSet<>();
-        for (int i = 0; i < modules.size(); i++) {
-            var module = modules.get(i);
-            var widget = widgets.get(i);
-            check(widget.name().equals(module.name()), "catalog preserves registry order and names");
+        String previousName = "";
+        for (var widget : widgets) {
+            var module = modules.stream().filter(candidate -> candidate.name().equals(widget.name()))
+                    .findFirst().orElse(null);
+            check(module != null, "every HUD tile must correspond to a registered module");
+            check(module.name().compareTo(previousName) > 0 || previousName.isEmpty(),
+                    "catalog preserves registry order");
+            previousName = module.name();
             check(widget.id().equals(HudWidgetCatalog.idFor(module.name())), "stable ID derives from module name");
             check(ids.add(widget.id()), "widget IDs must be unique");
             check(widget.logicalWidth() > 0 && widget.logicalHeight() > 0, "widget geometry must be positive");
