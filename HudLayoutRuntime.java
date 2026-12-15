@@ -37,6 +37,23 @@ public final class HudLayoutRuntime {
         }
     }
 
+    /** Seed missing widgets into a readable two-column grid without changing saved placements. */
+    public static synchronized void ensureDefaults(List<HudWidgetCatalog.Widget> widgets, int sw, int sh) {
+        ensureLoaded();
+        if (widgets == null) return;
+        for (int index = 0; index < widgets.size(); index++) {
+            HudWidgetCatalog.Widget widget = widgets.get(index);
+            if (widget == null || widget.id() == null || STORE.contains(widget.id())) continue;
+            int column = index % 2;
+            int row = index / 2;
+            double x = column == 0 ? 0.02 : 0.52;
+            double y = Math.min(0.92, 0.02 + row * 0.052);
+            STORE.set(widget.id(), new HudLayoutStore.Placement(x, y, 1.0));
+            View view = current(widget.id(), sw, sh, widget.logicalWidth(), widget.logicalHeight());
+            STORE.fitToViewport(widget.id(), Math.max(1, sw), Math.max(1, sh), view.width(), view.height());
+        }
+    }
+
     /**
      * Resolve a widget by stable ID. Logical dimensions are unscaled design
      * dimensions; every widget owns an independent normalized anchor and scale.
