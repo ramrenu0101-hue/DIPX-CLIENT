@@ -38,6 +38,11 @@ public final class HudLayoutStore {
         return placements.getOrDefault(id, new Placement(0.02, 0.02, 1.0));
     }
 
+    public boolean contains(String id) {
+        requireId(id);
+        return placements.containsKey(id);
+    }
+
     public void set(String id, Placement placement) {
         requireId(id);
         if (placement == null) throw new IllegalArgumentException("placement is required");
