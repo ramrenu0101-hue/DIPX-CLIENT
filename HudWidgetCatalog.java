@@ -4,9 +4,24 @@ import com.dipx.client.module.DIPXModule;
 import com.dipx.client.module.ModuleRegistry;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
-/** Stable, registry-backed descriptors for independently movable HUD module tiles. */
+/**
+ * Explicit registry-backed descriptors for HUD modules whose output is
+ * actually rendered by DIPXClient. Names are intentionally allow-listed:
+ * a future utility module ending in "HUD" must not silently become an
+ * editable but non-rendering widget.
+ */
 public final class HudWidgetCatalog {
+    private static final Set<String> HUD_OUTPUT_MODULES = Set.of(
+            "Movement Telemetry HUD", "Web Escape HUD", "Coordinates HUD",
+            "Totem Counter", "Wind Charge Counter", "Armor HUD", "Target Info HUD",
+            "Mace Smash HUD", "Mace Landing HUD", "Mace Inventory HUD",
+            "Spear Inventory HUD", "Breach Status HUD", "Shield Status HUD",
+            "Weapon Swap HUD", "Attack Cooldown HUD", "Spear Assist HUD",
+            "Spear Charge HUD", "Pearl Trajectory HUD"
+    );
+
     private HudWidgetCatalog() {}
 
     public record Widget(String id, String name, String description, int logicalWidth,
@@ -33,7 +48,7 @@ public final class HudWidgetCatalog {
     }
 
     private static boolean hasHudOutput(DIPXModule module) {
-        return module.name().endsWith("HUD") || module.name().endsWith("Counter");
+        return module != null && HUD_OUTPUT_MODULES.contains(module.name());
     }
 
     private static Widget from(DIPXModule module) {
