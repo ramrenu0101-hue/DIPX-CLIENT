@@ -52,7 +52,18 @@ public final class HudWidgetCatalog {
     }
 
     private static Widget from(DIPXModule module) {
+        int width = switch (module.name()) {
+            case "Spear Assist HUD", "Spear Charge HUD" -> 280;
+            case "Armor HUD", "Target Info HUD", "Movement Telemetry HUD",
+                    "Weapon Swap HUD", "Attack Cooldown HUD" -> 220;
+            default -> 180;
+        };
+        int height = switch (module.name()) {
+            case "Spear Assist HUD", "Spear Charge HUD" -> 42;
+            case "Pearl Trajectory HUD" -> 106;
+            default -> 24;
+        };
         return new Widget(idFor(module.name()), module.name(), module.description(),
-                164, 24, module.enabled());
+                width, height, module.enabled());
     }
 }

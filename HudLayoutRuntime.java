@@ -41,16 +41,31 @@ public final class HudLayoutRuntime {
     public static synchronized void ensureDefaults(List<HudWidgetCatalog.Widget> widgets, int sw, int sh) {
         ensureLoaded();
         if (widgets == null) return;
+        int viewportWidth = Math.max(1, sw);
+        int viewportHeight = Math.max(1, sh);
+        int rowY = Math.max(8, (int) Math.round(viewportHeight * 0.02));
         for (int index = 0; index < widgets.size(); index++) {
             HudWidgetCatalog.Widget widget = widgets.get(index);
             if (widget == null || widget.id() == null || STORE.contains(widget.id())) continue;
             int column = index % 2;
-            int row = index / 2;
-            double x = column == 0 ? 0.02 : 0.52;
-            double y = Math.min(0.92, 0.02 + row * 0.105);
-            STORE.set(widget.id(), new HudLayoutStore.Placement(x, y, 1.0));
-            View view = current(widget.id(), sw, sh, widget.logicalWidth(), widget.logicalHeight());
-            STORE.fitToViewport(widget.id(), Math.max(1, sw), Math.max(1, sh), view.width(), view.height());
+            if (column == 0) {
+                int rowHeight = widget.logicalHeight();
+                if (index + 1 < widgets.size() && widgets.get(index + 1) != null) {
+                    rowHeight = Math.max(rowHeight, widgets.get(index + 1).logicalHeight());
+                }
+                rowY = Math.min(rowY, Math.max(0, viewportHeight - rowHeight - 8));
+            }
+            int x = column == 0 ? 8 : Math.max(8, viewportWidth / 2 + 8);
+            STORE.set(widget.id(), new HudLayoutStore.Placement(
+                    x / (double) viewportWidth, rowY / (double) viewportHeight, 1.0));
+            View view = current(widget.id(), viewportWidth, viewportHeight,
+                    widget.logicalWidth(), widget.logicalHeight());
+            STORE.fitToViewport(widget.id(), viewportWidth, viewportHeight, view.width(), view.height());
+            if (column == 1) {
+                int previousHeight = widgets.get(index - 1) == null ? 0
+                        : widgets.get(index - 1).logicalHeight();
+                rowY += Math.max(previousHeight, widget.logicalHeight()) + 6;
+            }
         }
     }
 

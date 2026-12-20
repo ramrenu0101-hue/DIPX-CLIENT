@@ -38,7 +38,14 @@ public final class HudWidgetCatalogSmokeTest {
                     "stable ID derives from module name");
             check(ids.add(widget.id()), "widget IDs must be unique");
             check(widget.logicalWidth() > 0 && widget.logicalHeight() > 0,
-                    "widget geometry must be positive");
+                    "widget geometry must be positive");            if (widget.name().equals("Pearl Trajectory HUD")) {
+                check(widget.logicalWidth() >= 160 && widget.logicalHeight() >= 100,
+                        "Pearl graph widget bounds include its local trajectory panel");
+            }
+            if (widget.name().equals("Spear Assist HUD") || widget.name().equals("Spear Charge HUD")) {
+                check(widget.logicalWidth() >= 260 && widget.logicalHeight() >= 40,
+                        "multi-line Spear helper bounds include both telemetry lines");
+            }
             check(widget.enabled() == module.enabled(), "tile state reflects the real module toggle");
             check(HudWidgetCatalog.find(widget.id()).equals(widget),
                     "widget lookup resolves exact descriptor");

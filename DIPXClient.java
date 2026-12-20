@@ -1050,14 +1050,10 @@ public final class DIPXClient implements ClientModInitializer {
     private static void drawPearlGraph(DrawContext context, MinecraftClient client,
                                        PearlTrajectoryTelemetry.Preview preview) {
         if (preview == null || preview.points().size() < 2) return;
-        int screenWidth = client.getWindow().getScaledWidth();
-        int screenHeight = client.getWindow().getScaledHeight();
-        if (screenWidth < 84 || screenHeight < 66) return;
-
-        int panelWidth = Math.min(146, screenWidth - 12);
-        int panelHeight = Math.min(78, screenHeight - 12);
-        int panelX = screenWidth - panelWidth - 6;
-        int panelY = screenHeight - panelHeight - 6;
+        int panelWidth = 146;
+        int panelHeight = 78;
+        int panelX = 8;
+        int panelY = 24;
         context.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, 0xC70E0B15);
         context.fill(panelX, panelY, panelX + panelWidth, panelY + 2, 0xFF9B6BD0);
         context.drawText(client.textRenderer, "PEARL PATH · CENTERLINE",
@@ -1212,6 +1208,20 @@ public final class DIPXClient implements ClientModInitializer {
         }
     }
 
+    private static void beginHudWidget(DrawContext context, String id, int screenWidth, int screenHeight) {
+        var widget = com.dipx.client.gui.HudWidgetCatalog.find(id);
+        if (widget == null) throw new IllegalStateException("Missing HUD widget descriptor: " + id);
+        var view = com.dipx.client.gui.HudLayoutRuntime.current(
+                id, screenWidth, screenHeight, widget.logicalWidth(), widget.logicalHeight());
+        var matrices = context.getMatrices();
+        matrices.pushMatrix();
+        matrices.translate((float) view.x(), (float) view.y());
+        matrices.scale((float) view.scale(), (float) view.scale());
+    }
+
+    private static void endHudWidget(DrawContext context) {
+        context.getMatrices().popMatrix();
+    }
     @Override
     public void onInitializeClient() {
         ModuleRegistry.registerDefaults();
@@ -1319,45 +1329,65 @@ public final class DIPXClient implements ClientModInitializer {
             var client = net.minecraft.client.MinecraftClient.getInstance();
             if (client == null || client.player == null || client.options == null) return;
 
-            var hudPlacement = com.dipx.client.gui.HudLayoutRuntime.current(client.getWindow().getScaledWidth(),client.getWindow().getScaledHeight());
-            var hudMatrices=drawContext.getMatrices();hudMatrices.pushMatrix();
-            hudMatrices.translate((float)hudPlacement.x(),(float)hudPlacement.y());
-            hudMatrices.scale((float)hudPlacement.scale(),(float)hudPlacement.scale());
-            try {
+            int screenWidth = client.getWindow().getScaledWidth();
+            int screenHeight = client.getWindow().getScaledHeight();
+            com.dipx.client.gui.HudLayoutRuntime.ensureDefaults(
+                    com.dipx.client.gui.HudWidgetCatalog.all(), screenWidth, screenHeight);
             int total = ModuleRegistry.all().size();
             long active = ModuleRegistry.enabledCount();
             int x = 8;
             int y = 8;
             drawContext.drawText(client.textRenderer,
                     Text.literal("DIPX  |  " + total + " modules  |  " + active + " ON"),
-                    x, y, 0xFFB58CFF, true);
-            y += 12;
+                    8, Math.max(8, screenHeight - 14), 0xFFB58CFF, true);
 
             if (enabled("Coordinates HUD")) {
+                beginHudWidget(drawContext, "coordinates-hud", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 var p = client.player;
                 String coords = String.format(java.util.Locale.ROOT, "XYZ: %.1f / %.1f / %.1f",
                         p.getX(), p.getY(), p.getZ());
                 drawContext.drawText(client.textRenderer, Text.literal(coords),
                         x, y, 0xFFE6D9FF, true);
                 y += 12;
+            
+                } finally { endHudWidget(drawContext); }
             }
 
             if (enabled("Totem Counter")) {
+                beginHudWidget(drawContext, "totem-counter", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 int totems = client.player.getInventory().count(Items.TOTEM_OF_UNDYING);
                 drawContext.drawText(client.textRenderer, Text.literal("Totems: " + totems),
                         x, y, 0xFFFFD66B, true);
                 y += 12;
+            
+                } finally { endHudWidget(drawContext); }
             }
 
             if (enabled("Wind Charge Counter")) {
+                beginHudWidget(drawContext, "wind-charge-counter", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 int charges = client.player.getInventory().count(Items.WIND_CHARGE);
                 drawContext.drawText(client.textRenderer, Text.literal("Wind Charges: " + charges),
                         x, y, 0xFF8DEBFF, true);
                 y += 12;
+            
+                } finally { endHudWidget(drawContext); }
             }
 
 
             if (enabled("Armor HUD")) {
+                beginHudWidget(drawContext, "armor-hud", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 StringBuilder armor = new StringBuilder("Armor: ");
                 boolean hasArmor = false;
                 for (EquipmentSlot slot : new EquipmentSlot[] {
@@ -1376,19 +1406,31 @@ public final class DIPXClient implements ClientModInitializer {
                 drawContext.drawText(client.textRenderer, Text.literal(armor.toString()),
                         x, y, 0xFFC7F7D4, true);
                 y += 12;
+            
+                } finally { endHudWidget(drawContext); }
             }
 
             if (enabled("Target Info HUD") && client.crosshairTarget instanceof EntityHitResult hit) {
+                beginHudWidget(drawContext, "target-info-hud", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 Entity target = hit.getEntity();
                 String targetLine = target.getName().getString()
                         + "  " + String.format(java.util.Locale.ROOT, "%.1fm", client.player.distanceTo(target));
                 drawContext.drawText(client.textRenderer, Text.literal(targetLine),
                         x, y, 0xFFFFC0E8, true);
+            
+                } finally { endHudWidget(drawContext); }
             }
 
             // Manual timing only: shows the vanilla attack cooldown without
             // sending clicks, changing targets, or automating attacks.
             if (enabled("Attack Cooldown HUD")) {
+                beginHudWidget(drawContext, "attack-cooldown-hud", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 float cooldown = client.player.getAttackCooldownProgress(0.0F);
                 int percent = Math.round(cooldown * 100.0F);
                 String timing = "Attack timing: " + percent + "%  "
@@ -1396,16 +1438,28 @@ public final class DIPXClient implements ClientModInitializer {
                 drawContext.drawText(client.textRenderer, Text.literal(timing),
                         x, y, percent >= 100 ? 0xFF9AF5BD : 0xFFFFD18A, true);
                 y += 12;
+            
+                } finally { endHudWidget(drawContext); }
             }
 
             if (enabled("Mace Inventory HUD")) {
+                beginHudWidget(drawContext, "mace-inventory-hud", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 int maces = client.player.getInventory().count(Items.MACE);
                 drawContext.drawText(client.textRenderer, Text.literal("Maces: " + maces),
                         x, y, 0xFFE7B6FF, true);
                 y += 12;
+            
+                } finally { endHudWidget(drawContext); }
             }
 
             if (enabled("Spear Inventory HUD")) {
+                beginHudWidget(drawContext, "spear-inventory-hud", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 int spears = 0;
                 for (int slotIndex = 0; slotIndex < client.player.getInventory().size(); slotIndex++) {
                     var stack = client.player.getInventory().getStack(slotIndex);
@@ -1417,11 +1471,17 @@ public final class DIPXClient implements ClientModInitializer {
                 drawContext.drawText(client.textRenderer, Text.literal("Spears: " + spears),
                         x, y, 0xFF9CE8FF, true);
                 y += 12;
+            
+                } finally { endHudWidget(drawContext); }
             }
 
             // Manual spear helper: only reports the player's own hotbar slot
             // and the entity already under the crosshair. It never swaps items.
             if (enabled("Spear Assist HUD")) {
+                beginHudWidget(drawContext, "spear-assist-hud", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 int spearSlot = -1;
                 for (int slotIndex = 0; slotIndex < 9; slotIndex++) {
                     var stack = client.player.getInventory().getStack(slotIndex);
@@ -1443,16 +1503,22 @@ public final class DIPXClient implements ClientModInitializer {
                 y += 12;
 
                 String spearReach = currentSpearRangeLine(client);
-                int availableHudWidth = Math.max(1, client.getWindow().getScaledWidth() - x - 8);
+                int availableHudWidth = 264;
                 spearReach = client.textRenderer.trimToWidth(spearReach, availableHudWidth);
                 drawContext.drawText(client.textRenderer, Text.literal(spearReach),
                         x, y, 0xFF9CE8FF, true);
                 y += 12;
+            
+                } finally { endHudWidget(drawContext); }
             }
 
             // Manual spear telemetry reads the held item's vanilla kinetic-weapon
             // timing windows. It never releases use, attacks, aims, or swaps items.
             if (enabled("Spear Charge HUD")) {
+                beginHudWidget(drawContext, "spear-charge-hud", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 var activeStack = client.player.getActiveItem();
                 boolean chargingSpear = client.player.isUsingItem()
                         && activeStack.isIn(ItemTags.SPEARS);
@@ -1477,7 +1543,7 @@ public final class DIPXClient implements ClientModInitializer {
                 String spearCharge = SpearChargeTelemetry.chargeLine(
                         spearHeld, chargingSpear, useTicks, delayTicks,
                         engagedTicks, tiredTicks, damageTicks, horizontalSpeed);
-                int availableHudWidth = Math.max(1, client.getWindow().getScaledWidth() - x - 8);
+                int availableHudWidth = 264;
                 spearCharge = client.textRenderer.trimToWidth(spearCharge, availableHudWidth);
                 drawContext.drawText(client.textRenderer, Text.literal(spearCharge),
                         x, y, 0xFF9CE8FF, true);
@@ -1489,10 +1555,16 @@ public final class DIPXClient implements ClientModInitializer {
                 drawContext.drawText(client.textRenderer, Text.literal(spearSpeed),
                         x, y, 0xFF9CE8FF, true);
                 y += 12;
+            
+                } finally { endHudWidget(drawContext); }
             }
 
             // Read-only movement telemetry for clutch timing and aerial mace play.
             if (enabled("Movement Telemetry HUD")) {
+                beginHudWidget(drawContext, "movement-telemetry-hud", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 var velocity = client.player.getVelocity();
                 double horizontalSpeed = Math.sqrt(
                         velocity.x * velocity.x + velocity.z * velocity.z);
@@ -1502,11 +1574,17 @@ public final class DIPXClient implements ClientModInitializer {
                 drawContext.drawText(client.textRenderer, Text.literal(movementLine),
                         x, y, 0xFFB7D8FF, true);
                 y += 12;
+            
+                } finally { endHudWidget(drawContext); }
             }
 
             // Cobweb contact is detected from the player's current bounding box.
             // The helper only informs the player; movement and escape remain manual.
             if (enabled("Web Escape HUD")) {
+                beginHudWidget(drawContext, "web-escape-hud", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 int cobwebBlocks = countCobwebBlocks(client, client.player);
                 var velocity = client.player.getVelocity();
                 double horizontalSpeed = Math.sqrt(
@@ -1515,19 +1593,31 @@ public final class DIPXClient implements ClientModInitializer {
                 drawContext.drawText(client.textRenderer, Text.literal(webLine),
                         x, y, cobwebBlocks > 0 ? 0xFFFFB17A : 0xFFB7D8FF, true);
                 y += 12;
+            
+                } finally { endHudWidget(drawContext); }
             }
 
             if (enabled("Weapon Swap HUD")) {
+                beginHudWidget(drawContext, "weapon-swap-hud", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 String held = client.player.getMainHandStack().isEmpty()
                         ? "Empty" : client.player.getMainHandStack().getName().getString();
                 String swap = "Held: " + held + "  Slot: " + (client.player.getInventory().getSelectedSlot() + 1);
                 drawContext.drawText(client.textRenderer, Text.literal(swap),
                         x, y, 0xFFFFD9A8, true);
                 y += 12;
+            
+                } finally { endHudWidget(drawContext); }
             }
 
             if (enabled("Breach Status HUD") && client.crosshairTarget instanceof EntityHitResult armorHit
                     && armorHit.getEntity() instanceof PlayerEntity targetPlayer) {
+                beginHudWidget(drawContext, "breach-status-hud", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 int remaining = 0, maximum = 0;
                 for (EquipmentSlot slot : new EquipmentSlot[] {
                         EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
@@ -1542,10 +1632,16 @@ public final class DIPXClient implements ClientModInitializer {
                         Text.literal("Target armor: " + (maximum == 0 ? "none" : remaining + "/" + maximum)),
                         x, y, 0xFFFFA6A6, true);
                 y += 12;
+            
+                } finally { endHudWidget(drawContext); }
             }
 
             // Manual shield information only: inspect the player already under the crosshair.
             if (enabled("Shield Status HUD")) {
+                beginHudWidget(drawContext, "shield-status-hud", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 String shieldLine;
                 if (client.crosshairTarget instanceof EntityHitResult shieldHit
                         && shieldHit.getEntity() instanceof PlayerEntity targetShieldPlayer) {
@@ -1570,9 +1666,15 @@ public final class DIPXClient implements ClientModInitializer {
                 drawContext.drawText(client.textRenderer, Text.literal(shieldLine),
                         x, y, 0xFFFFC68A, true);
                 y += 12;
+            
+                } finally { endHudWidget(drawContext); }
             }
 
             if (enabled("Mace Smash HUD")) {
+                beginHudWidget(drawContext, "mace-smash-hud", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 var velocity = client.player.getVelocity();
                 boolean maceHeld = client.player.getMainHandStack().getItem() == Items.MACE;
                 boolean vanillaSmashReady = MaceItem.shouldDealAdditionalDamage(client.player);
@@ -1581,24 +1683,38 @@ public final class DIPXClient implements ClientModInitializer {
                 drawContext.drawText(client.textRenderer, Text.literal(impactLine),
                         x, y, vanillaSmashReady && maceHeld ? 0xFF9AF5BD : 0xFFFF9B75, true);
                 y += 12;
+            
+                } finally { endHudWidget(drawContext); }
             }
 
             if (enabled("Mace Landing HUD")) {
+                beginHudWidget(drawContext, "mace-landing-hud", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 String landingLine = maceLandingLine(client);
                 drawContext.drawText(client.textRenderer, Text.literal(landingLine),
                         x, y, 0xFFFFC58A, true);
                 y += 12;
+            
+                } finally { endHudWidget(drawContext); }
             }
 
             if (enabled("Pearl Trajectory HUD")) {
+                beginHudWidget(drawContext, "pearl-trajectory-hud", screenWidth, screenHeight);
+                x = 8;
+                y = 8;
+                try {
                 String pearlLine = PearlTrajectoryTelemetry.summary(pearlAvailable, pearlPreview);
                 drawContext.drawText(client.textRenderer,
-                        Text.literal(client.textRenderer.trimToWidth(pearlLine, 260)),
+                        Text.literal(client.textRenderer.trimToWidth(pearlLine, 146)),
                         x, y, 0xFFD9B7FF, true);
                 y += 12;
                 if (pearlAvailable) drawPearlGraph(drawContext, client, pearlPreview);
+            
+                } finally { endHudWidget(drawContext); }
             }
-            } finally { hudMatrices.popMatrix(); }
+
         });
     }
 }
