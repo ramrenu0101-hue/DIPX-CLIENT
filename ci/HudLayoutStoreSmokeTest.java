@@ -26,6 +26,29 @@ public final class HudLayoutStoreSmokeTest {
                         && resized.x() == moved.x() && resized.y() == moved.y(),
                 "Resize must preserve the dragged anchor");
 
+        // A real editor gesture must mutate only the selected widget. Keep a
+        // second widget deliberately close so accidental shared-state updates
+        // are detected even when both would remain inside the viewport.
+        store.set("combat", new HudLayoutStore.Placement(0.12, 0.18, 1.0));
+        store.set("inventory", new HudLayoutStore.Placement(0.58, 0.34, 0.9));
+        HudLayoutStore.Placement inventoryBefore = store.get("inventory");
+        HudLayoutStore.Placement combatBefore = store.get("combat");
+        HudLayoutStore.Placement combatAfterDrag =
+                store.dragWithin("combat", 73, -29, 800, 600, 180, 24);
+        check(combatAfterDrag.x() != combatBefore.x()
+                        && combatAfterDrag.y() != combatBefore.y(),
+                "Dragging the selected widget must update its own anchor");
+        check(store.get("inventory").equals(inventoryBefore),
+                "Dragging one widget must not move another widget");
+        HudLayoutStore.Placement combatAfterResize = store.resize("combat", 0.2);
+        check(combatAfterResize.scale() > combatAfterDrag.scale(),
+                "Resizing the selected widget must update its own scale");
+        check(combatAfterResize.x() == combatAfterDrag.x()
+                        && combatAfterResize.y() == combatAfterDrag.y(),
+                "Resizing must preserve the selected widget anchor");
+        check(store.get("inventory").equals(inventoryBefore),
+                "Resizing one widget must not change another widget's anchor or scale");
+
         store.set("edge", new HudLayoutStore.Placement(0.5, 0.5, 1.0));
         HudLayoutStore.Placement edgeDrag = store.dragWithin("edge", 900, 700, 1000, 800, 240, 160);
         check(Math.abs(edgeDrag.x() - 0.76) < 1.0e-9
@@ -57,10 +80,10 @@ public final class HudLayoutStoreSmokeTest {
                             && loaded.get("inventory").equals(store.get("inventory")),
                     "Per-element position and scale must survive disk reload");
 
-            Files.writeString(file, "element.valid=0.3,0.4,1.1\n"
-                    + "element.bad=NaN,0.4,1.0\n"
-                    + "element.broken=not-a-number\n"
-                    + "element.unsafe/path=0.1,0.1,1.0\n");
+            Files.writeString(file, "element.valid=0.3,0.4,1.1\\n"
+                    + "element.bad=NaN,0.4,1.0\\n"
+                    + "element.broken=not-a-number\\n"
+                    + "element.unsafe/path=0.1,0.1,1.0\\n");
             loaded.load(file);
             check(loaded.get("valid").equals(new HudLayoutStore.Placement(0.3, 0.4, 1.1)),
                     "A valid entry should load beside malformed entries");
@@ -91,6 +114,6 @@ public final class HudLayoutStoreSmokeTest {
                 }
             }
         }
-        System.out.println("DIPX HUD layout regression PASS: normalized drag, per-element resize, clamping, atomic persistence, malformed entries and safe IDs.");
+        System.out.println("DIPX HUD layout regression PASS: normalized drag, independent widget drag/resize, clamping, atomic persistence, malformed entries and safe IDs.");
     }
 }
