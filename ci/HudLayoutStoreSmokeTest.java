@@ -80,10 +80,10 @@ public final class HudLayoutStoreSmokeTest {
                             && loaded.get("inventory").equals(store.get("inventory")),
                     "Per-element position and scale must survive disk reload");
 
-            Files.writeString(file, "element.valid=0.3,0.4,1.1\\n"
-                    + "element.bad=NaN,0.4,1.0\\n"
-                    + "element.broken=not-a-number\\n"
-                    + "element.unsafe/path=0.1,0.1,1.0\\n");
+            Files.writeString(file, "element.valid=0.3,0.4,1.1\n"
+                    + "element.bad=NaN,0.4,1.0\n"
+                    + "element.broken=not-a-number\n"
+                    + "element.unsafe/path=0.1,0.1,1.0\n");
             loaded.load(file);
             check(loaded.get("valid").equals(new HudLayoutStore.Placement(0.3, 0.4, 1.1)),
                     "A valid entry should load beside malformed entries");
