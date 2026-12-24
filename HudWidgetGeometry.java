@@ -14,6 +14,29 @@ public final class HudWidgetGeometry {
         }
     }
 
+    /** True only when two positive-area widget rectangles share visible area. */
+    public static boolean overlaps(Bounds first, Bounds second) {
+        if (first == null || second == null
+                || first.width() <= 0 || first.height() <= 0
+                || second.width() <= 0 || second.height() <= 0) return false;
+        return (long) first.x() < (long) second.x() + second.width()
+                && (long) second.x() < (long) first.x() + first.width()
+                && (long) first.y() < (long) second.y() + second.height()
+                && (long) second.y() < (long) first.y() + first.height();
+    }
+
+    /** Number of other widgets intersecting the indexed widget; invalid indices return zero. */
+    public static int overlapCount(List<Bounds> bounds, int index) {
+        if (bounds == null || index < 0 || index >= bounds.size()) return 0;
+        Bounds selected = bounds.get(index);
+        if (selected == null || selected.width() <= 0 || selected.height() <= 0) return 0;
+        int count = 0;
+        for (int i = 0; i < bounds.size(); i++) {
+            if (i != index && overlaps(selected, bounds.get(i))) count++;
+        }
+        return count;
+    }
+
     /** Reverse paint order so overlapping widgets select the visually topmost one. */
     public static String topmost(List<String> paintOrder, List<Bounds> bounds, double x, double y) {
         if (paintOrder == null || bounds == null || paintOrder.size() != bounds.size()

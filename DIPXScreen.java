@@ -367,29 +367,91 @@ public final class DIPXScreen extends Screen {
         }
     }
 
-    private void drawHudEditorPage(DrawContext ctx,int x,int y,int w,int h,int footerY,DIPXThemePalette palette){
-        ctx.fill(x+8,y+69,x+w-8,footerY-4,palette.surface());
-        ctx.drawText(textRenderer,"HUD EDITOR  /  INDEPENDENT MODULE TILES",x+12,y+73,0xFFE9D8FF,false);
-        ctx.drawText(textRenderer,"TAP A TILE TO SELECT  ·  DRAG TO MOVE",x+12,y+87,palette.mutedText(),false);
-        List<HudWidgetCatalog.Widget> widgets=HudWidgetCatalog.all();
-        HudLayoutRuntime.ensureDefaults(widgets,width,height);
-        if(HudWidgetCatalog.find(selectedHudWidget)==null&&!widgets.isEmpty())selectedHudWidget=widgets.get(0).id();
-        int sx=0,sy=0,sw=1,sh=1;double scale=1.0;
-        for(HudWidgetCatalog.Widget widget:widgets){
-            HudLayoutRuntime.View v=HudLayoutRuntime.current(widget.id(),width,height,widget.logicalWidth(),widget.logicalHeight());
-            boolean selected=widget.id().equals(selectedHudWidget);
-            ctx.fill(v.x(),v.y(),v.x()+v.width(),v.y()+v.height(),0xE51A1423);
-            ctx.fill(v.x(),v.y(),v.x()+v.width(),v.y()+2,selected?palette.accent():palette.card());
-            if(selected){ctx.fill(v.x(),v.y(),v.x()+2,v.y()+v.height(),palette.accent());ctx.fill(v.x()+v.width()-2,v.y(),v.x()+v.width(),v.y()+v.height(),palette.accent());}
-            ctx.drawText(textRenderer,widget.name(),v.x()+6,v.y()+5,0xFFE9D8FF,false);
-            String state=widget.enabled()?"ON":"OFF";
-            ctx.drawText(textRenderer,state,v.x()+v.width()-textRenderer.getWidth(state)-6,v.y()+5,widget.enabled()?0xFF9AF5BD:palette.mutedText(),false);
-            if(selected){sx=v.x();sy=v.y();sw=v.width();sh=v.height();scale=v.scale();}
+    private void drawHudEditorPage(DrawContext ctx, int x, int y, int w, int h,
+                                   int footerY, DIPXThemePalette palette) {
+        ctx.fill(x + 8, y + 69, x + w - 8, footerY - 4, palette.surface());
+        ctx.drawText(textRenderer, "HUD EDITOR  /  INDEPENDENT MODULE TILES",
+                x + 12, y + 73, 0xFFE9D8FF, false);
+
+        List<HudWidgetCatalog.Widget> widgets = HudWidgetCatalog.all();
+        HudLayoutRuntime.ensureDefaults(widgets, width, height);
+        if (HudWidgetCatalog.find(selectedHudWidget) == null && !widgets.isEmpty()) {
+            selectedHudWidget = widgets.get(0).id();
         }
-        int by=footerY-16;drawTab(ctx,textRenderer,x+12,by,26,13,"-",false,palette);drawTab(ctx,textRenderer,x+42,by,26,13,"+",false,palette);
-        drawTab(ctx,textRenderer,x+72,by,48,13,"RESET",false,palette);drawTab(ctx,textRenderer,x+124,by,48,13,"SAVE",false,palette);
-        ctx.drawText(textRenderer,textRenderer.trimToWidth(selectedHudWidget+"  "+String.format(Locale.ROOT,"%.2fx",scale),Math.max(1,w-190)),x+180,by+3,palette.mutedText(),false);
-        if(Boolean.getBoolean("dipx.smoke.gui"))LOGGER.info("DIPX smoke HUD editor rendered selected={} x={} y={} width={} height={} scale={} widgets={}",selectedHudWidget,sx,sy,sw,sh,scale,widgets.size());
+
+        List<HudWidgetGeometry.Bounds> bounds = widgets.stream().map(widget -> {
+            HudLayoutRuntime.View view = HudLayoutRuntime.current(widget.id(), width, height,
+                    widget.logicalWidth(), widget.logicalHeight());
+            return new HudWidgetGeometry.Bounds(view.x(), view.y(), view.width(), view.height());
+        }).toList();
+        int overlapTotal = 0;
+        for (int index = 0; index < bounds.size(); index++) {
+            overlapTotal += HudWidgetGeometry.overlapCount(bounds, index);
+        }
+        int overlapPairs = overlapTotal / 2;
+        ctx.drawText(textRenderer, "TAP / DRAG TO MOVE", x + 12, y + 87,
+                palette.mutedText(), false);
+        if (overlapPairs > 0) {
+            String warning = overlapPairs + " OVERLAPS";
+            ctx.drawText(textRenderer, warning,
+                    x + w - textRenderer.getWidth(warning) - 12, y + 87,
+                    0xFFFFB454, false);
+        }
+
+        int sx = 0, sy = 0, sw = 1, sh = 1;
+        double scale = 1.0;
+        for (int index = 0; index < widgets.size(); index++) {
+            HudWidgetCatalog.Widget widget = widgets.get(index);
+            HudWidgetGeometry.Bounds box = bounds.get(index);
+            boolean selected = widget.id().equals(selectedHudWidget);
+            boolean overlapping = HudWidgetGeometry.overlapCount(bounds, index) > 0;
+            int right = box.x() + box.width();
+            int bottom = box.y() + box.height();
+
+            ctx.fill(box.x(), box.y(), right, bottom, 0xE51A1423);
+            if (overlapping) {
+                ctx.fill(box.x(), box.y(), right, box.y() + 2, 0xFFFFB454);
+                ctx.fill(box.x(), bottom - 2, right, bottom, 0xFFFFB454);
+                ctx.fill(box.x(), box.y(), box.x() + 2, bottom, 0xFFFFB454);
+                ctx.fill(right - 2, box.y(), right, bottom, 0xFFFFB454);
+            } else {
+                ctx.fill(box.x(), box.y(), right, box.y() + 2,
+                        selected ? palette.accent() : palette.card());
+            }
+            if (selected) {
+                ctx.fill(box.x(), box.y(), box.x() + 2, bottom, palette.accent());
+                ctx.fill(right - 2, box.y(), right, bottom, palette.accent());
+            }
+
+            ctx.drawText(textRenderer, widget.name(), box.x() + 6, box.y() + 5,
+                    0xFFE9D8FF, false);
+            String state = widget.enabled() ? "ON" : "OFF";
+            ctx.drawText(textRenderer, state,
+                    right - textRenderer.getWidth(state) - 6, box.y() + 5,
+                    widget.enabled() ? 0xFF9AF5BD : palette.mutedText(), false);
+            if (selected) {
+                sx = box.x();
+                sy = box.y();
+                sw = box.width();
+                sh = box.height();
+                scale = HudLayoutRuntime.current(widget.id(), width, height,
+                        widget.logicalWidth(), widget.logicalHeight()).scale();
+            }
+        }
+
+        int by = footerY - 16;
+        drawTab(ctx, textRenderer, x + 12, by, 26, 13, "-", false, palette);
+        drawTab(ctx, textRenderer, x + 42, by, 26, 13, "+", false, palette);
+        drawTab(ctx, textRenderer, x + 72, by, 48, 13, "RESET", false, palette);
+        drawTab(ctx, textRenderer, x + 124, by, 48, 13, "SAVE", false, palette);
+        ctx.drawText(textRenderer,
+                textRenderer.trimToWidth(selectedHudWidget + "  "
+                        + String.format(Locale.ROOT, "%.2fx", scale), Math.max(1, w - 190)),
+                x + 180, by + 3, palette.mutedText(), false);
+        if (Boolean.getBoolean("dipx.smoke.gui")) {
+            LOGGER.info("DIPX smoke HUD editor rendered selected={} x={} y={} width={} height={} scale={} widgets={} overlapPairs={}",
+                    selectedHudWidget, sx, sy, sw, sh, scale, widgets.size(), overlapPairs);
+        }
     }
 
     @Override

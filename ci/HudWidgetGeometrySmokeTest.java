@@ -13,6 +13,25 @@ public final class HudWidgetGeometrySmokeTest {
         check(!lower.contains(20, 50), "exclusive bottom edge");
         check(!lower.contains(Double.NaN, 12), "non-finite pointer rejected");
 
+        check(HudWidgetGeometry.overlaps(lower, upper),
+                "intersecting widget rectangles are detected");
+        check(HudWidgetGeometry.overlaps(upper, lower),
+                "overlap detection is symmetric");
+        check(!HudWidgetGeometry.overlaps(lower,
+                new HudWidgetGeometry.Bounds(110, 10, 20, 20)),
+                "touching edges do not count as visible overlap");
+        check(!HudWidgetGeometry.overlaps(lower,
+                new HudWidgetGeometry.Bounds(0, 0, 0, 20)),
+                "zero-area widgets do not count as overlap");
+        check(HudWidgetGeometry.overlapCount(List.of(lower, upper,
+                        new HudWidgetGeometry.Bounds(200, 10, 30, 20)), 0) == 1,
+                "overlap count reports only other intersecting widgets");
+        check(HudWidgetGeometry.overlapCount(List.of(lower, upper), 1) == 1,
+                "overlap count works for every selected index");
+        check(HudWidgetGeometry.overlapCount(List.of(lower, upper), -1) == 0
+                        && HudWidgetGeometry.overlapCount(List.of(lower, upper), 2) == 0,
+                "invalid overlap indices are harmless");
+
         String selected = HudWidgetGeometry.topmost(
                 List.of("movement", "combat"), List.of(lower, upper), 60, 30);
         check("combat".equals(selected), "overlap selects last painted widget");
@@ -30,7 +49,7 @@ public final class HudWidgetGeometrySmokeTest {
         check(HudWidgetGeometry.topmost(
                 List.of("movement"), List.of(new HudWidgetGeometry.Bounds(0, 0, 0, 10)), 0, 0) == null,
                 "zero-sized widget is not selectable");
-        System.out.println("HUD widget geometry smoke PASS");
+        System.out.println("HUD widget geometry smoke PASS: hit-testing, overlap warnings and edge cases");
     }
 
     private static void check(boolean condition, String message) {
