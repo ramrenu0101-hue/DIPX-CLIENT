@@ -384,11 +384,7 @@ public final class DIPXScreen extends Screen {
                     widget.logicalWidth(), widget.logicalHeight());
             return new HudWidgetGeometry.Bounds(view.x(), view.y(), view.width(), view.height());
         }).toList();
-        int overlapTotal = 0;
-        for (int index = 0; index < bounds.size(); index++) {
-            overlapTotal += HudWidgetGeometry.overlapCount(bounds, index);
-        }
-        int overlapPairs = overlapTotal / 2;
+        long overlapPairs = HudWidgetGeometry.overlapPairCount(bounds);
         ctx.drawText(textRenderer, "TAP / DRAG TO MOVE", x + 12, y + 87,
                 palette.mutedText(), false);
         if (overlapPairs > 0) {

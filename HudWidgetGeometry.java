@@ -37,6 +37,18 @@ public final class HudWidgetGeometry {
         return count;
     }
 
+    /** Counts each intersecting unordered pair exactly once. */
+    public static long overlapPairCount(List<Bounds> bounds) {
+        if (bounds == null || bounds.size() < 2) return 0L;
+        long pairs = 0L;
+        for (int first = 0; first < bounds.size() - 1; first++) {
+            for (int second = first + 1; second < bounds.size(); second++) {
+                if (overlaps(bounds.get(first), bounds.get(second))) pairs++;
+            }
+        }
+        return pairs;
+    }
+
     /** Reverse paint order so overlapping widgets select the visually topmost one. */
     public static String topmost(List<String> paintOrder, List<Bounds> bounds, double x, double y) {
         if (paintOrder == null || bounds == null || paintOrder.size() != bounds.size()

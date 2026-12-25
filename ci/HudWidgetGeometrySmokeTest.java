@@ -28,6 +28,16 @@ public final class HudWidgetGeometrySmokeTest {
                 "overlap count reports only other intersecting widgets");
         check(HudWidgetGeometry.overlapCount(List.of(lower, upper), 1) == 1,
                 "overlap count works for every selected index");
+        var third = new HudWidgetGeometry.Bounds(70, 25, 30, 20);
+        check(HudWidgetGeometry.overlapPairCount(List.of(lower, upper, third)) == 3L,
+                "three mutually intersecting widgets report three unique pairs");
+        check(HudWidgetGeometry.overlapPairCount(List.of(lower, upper,
+                        new HudWidgetGeometry.Bounds(200, 10, 30, 20))) == 1L,
+                "disjoint widgets do not inflate the unique pair count");
+        check(HudWidgetGeometry.overlapPairCount(List.of(lower)) == 0L
+                        && HudWidgetGeometry.overlapPairCount(List.of()) == 0L
+                        && HudWidgetGeometry.overlapPairCount(null) == 0L,
+                "empty and null widget lists report no overlap pairs");
         check(HudWidgetGeometry.overlapCount(List.of(lower, upper), -1) == 0
                         && HudWidgetGeometry.overlapCount(List.of(lower, upper), 2) == 0,
                 "invalid overlap indices are harmless");
